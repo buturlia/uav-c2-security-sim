@@ -1,14 +1,15 @@
-﻿using Aeromonitoring.Domain;
+﻿using Aeromonitoring.Application;
+using Aeromonitoring.Domain;
+using Aeromonitoring.Infrastructure;
+
+var journal = new ConsoleJournal();
+var flightService = new FlightService(journal);
 
 var drone = new Drone("Мультикоптер-1", DroneType.Multirotor, 80);
 
-Console.WriteLine($"{drone.Name}: тип {drone.Type}, состояние {drone.State}, заряд {drone.Battery}%");
+var mission = new Mission("Облёт ЛЭП");
+mission.AddPoint(new RoutePoint(0, 0, 50));
+mission.AddPoint(new RoutePoint(100, 0, 50));
+mission.AddPoint(new RoutePoint(200, 0, 50));
 
-drone.StartFlight();
-Console.WriteLine($"Вылет: {drone.State}");
-
-drone.ReturnToBase();
-Console.WriteLine($"Возврат: {drone.State}");
-
-drone.Land();
-Console.WriteLine($"Посадка: {drone.State}");
+flightService.Fly(drone, mission);
