@@ -13,3 +13,13 @@ mission.AddPoint(new RoutePoint(100, 0, 50));
 mission.AddPoint(new RoutePoint(200, 0, 50));
 
 flightService.Fly(drone, mission);
+
+var command = new DroneCommand(
+    CommandType.FlyTo,
+    "Мультикоптер-1",
+    100, 0, 50,
+    DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+    Guid.NewGuid().ToString("N"),
+    "");
+
+Console.WriteLine($"Данные для подписи: {command.GetSignedData()}");
