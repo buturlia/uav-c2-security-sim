@@ -15,17 +15,40 @@ mission.AddPoint(new RoutePoint(200, 0, 50));
 flightService.Fly(drone, mission);
 
 ICommandSigner signer = new CommandSigner("Aeromonitoring-Secret-Key-2026-ChangeMe");
+var nonceStore = new InMemoryNonceStore(TimeSpan.FromMinutes(5));
 
-var unsigned = new DroneCommand(
-    CommandType.FlyTo,
-    "Мультикоптер-1",
-    100, 0, 50,
-    DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-    Guid.NewGuid().ToString("N"),
-    "");
+var validator = new SignatureValidator(signer);
+validator
+    .SetNext(new FreshnessValidator(TimeSpan.FromMinutes(5)))
+    .SetNext(new ReplayValidator(nonceStore));
 
-string signature = signer.Sign(unsigned);
-var command = unsigned.WithSignature(signature);
+DroneCommand CreateCommand(long timestamp)
+{
+    var unsigned = new DroneCommand(
+        CommandType.FlyTo,
+        "Мультикоптер-1",
+        100, 0, 50,
+        timestamp,
+        Guid.NewGuid().ToString("N"),
+        "");
+
+    return unsigned.WithSignature(signer.Sign(unsigned));
+}
+
+void Check(string title, DroneCommand command)
+{
+    ValidationResult result = validator.Validate(command);
+    Console.WriteLine(result.IsValid
+        ? $"{title}: команда принята"
+        : $"{title}: отклонена — {result.Error}");
+}
+
+var command = CreateCommand(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+Check("Новая команда", command);
+Check("Повтор той же команды", command);
+
+var stale = CreateCommand(DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds());
+Check("Старая команда", stale);
 
 var tampered = new DroneCommand(
     command.Type,
@@ -36,15 +59,4 @@ var tampered = new DroneCommand(
     command.Timestamp,
     command.Nonce,
     command.Signature);
-
-var validator = new SignatureValidator(signer);
-
-ValidationResult validResult = validator.Validate(command);
-Console.WriteLine(validResult.IsValid
-    ? "Команда прошла проверку подписи"
-    : $"Команда отклонена: {validResult.Error}");
-
-ValidationResult fakeResult = validator.Validate(tampered);
-Console.WriteLine(fakeResult.IsValid
-    ? "Подделка прошла проверку"
-    : $"Подделка отклонена: {fakeResult.Error}");
+Check("Подделка", tampered);
