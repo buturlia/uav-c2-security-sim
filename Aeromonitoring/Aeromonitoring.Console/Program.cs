@@ -27,10 +27,6 @@ var unsigned = new DroneCommand(
 string signature = signer.Sign(unsigned);
 var command = unsigned.WithSignature(signature);
 
-Console.WriteLine($"Данные для подписи: {command.GetSignedData()}");
-Console.WriteLine($"Подпись: {command.Signature}");
-Console.WriteLine($"Проверка: {signer.Verify(command)}");
-
 var tampered = new DroneCommand(
     command.Type,
     command.DroneName,
@@ -41,4 +37,14 @@ var tampered = new DroneCommand(
     command.Nonce,
     command.Signature);
 
-Console.WriteLine($"Подделка: {signer.Verify(tampered)}");
+var validator = new SignatureValidator(signer);
+
+ValidationResult validResult = validator.Validate(command);
+Console.WriteLine(validResult.IsValid
+    ? "Команда прошла проверку подписи"
+    : $"Команда отклонена: {validResult.Error}");
+
+ValidationResult fakeResult = validator.Validate(tampered);
+Console.WriteLine(fakeResult.IsValid
+    ? "Подделка прошла проверку"
+    : $"Подделка отклонена: {fakeResult.Error}");
