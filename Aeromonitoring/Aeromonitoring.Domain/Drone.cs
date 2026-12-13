@@ -6,6 +6,7 @@ public class Drone
     public DroneType Type { get; }
     public int Battery { get; private set; }
     public DroneState State { get; private set; }
+    public RoutePoint Position { get; private set; }
 
     public Drone(string name, DroneType type, int battery = 100)
     {
@@ -19,6 +20,7 @@ public class Drone
         Type = type;
         Battery = battery;
         State = DroneState.OnBase;
+        Position = new RoutePoint(0, 0, 0);
     }
 
     public void StartFlight()
@@ -46,6 +48,17 @@ public class Drone
             throw new InvalidOperationException("Посадка возможна только из полёта или возврата");
 
         State = DroneState.OnBase;
+    }
+
+    public void MoveTo(RoutePoint point)
+    {
+        if (point is null)
+            throw new ArgumentNullException(nameof(point));
+
+        if (State != DroneState.Flying && State != DroneState.Returning)
+            throw new InvalidOperationException("Перемещение возможно только в полёте или при возврате");
+
+        Position = point;
     }
 
     public void SpendBattery(int amount)

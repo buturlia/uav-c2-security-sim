@@ -16,7 +16,7 @@ public class FlightService
         if (mission.Points.Count == 0)
             throw new InvalidOperationException("В задании нет точек маршрута");
 
-        int required = CalculateRequiredBattery(mission);
+        int required = CalculateRequiredBattery(drone, mission);
 
         if (drone.Battery < required)
             throw new InvalidOperationException(
@@ -25,13 +25,14 @@ public class FlightService
         drone.StartFlight();
         journal.Write($"{drone.Name} вылетел. Заряд: {drone.Battery}%");
 
-        var previous = new RoutePoint(0, 0, 0);
+        var previous = drone.Position;
 
         foreach (var point in mission.Points)
         {
             double distance = previous.DistanceTo(point);
-            int consumption = (int)Math.Ceiling(distance / 10);
+            int consumption = BatteryConsumption.Calculate(distance);
             drone.SpendBattery(consumption);
+            drone.MoveTo(point);
 
             journal.Write(
                 $"Точка ({point.X}, {point.Y}, высота {point.Altitude}). " +
@@ -43,9 +44,10 @@ public class FlightService
         drone.ReturnToBase();
         journal.Write($"{drone.Name} возвращается на базу");
 
-        double returnDistance = previous.DistanceTo(new RoutePoint(0, 0, 0));
-        int returnConsumption = (int)Math.Ceiling(returnDistance / 10);
+        double returnDistance = drone.Position.DistanceTo(new RoutePoint(0, 0, 0));
+        int returnConsumption = BatteryConsumption.Calculate(returnDistance);
         drone.SpendBattery(returnConsumption);
+        drone.MoveTo(new RoutePoint(0, 0, 0));
 
         journal.Write(
             $"Возврат на базу: {returnDistance:F0} м, расход {returnConsumption}%, заряд {drone.Battery}%");
@@ -54,19 +56,20 @@ public class FlightService
         journal.Write($"{drone.Name} вернулся на базу. Заряд: {drone.Battery}%");
     }
 
-    private int CalculateRequiredBattery(Mission mission)
+    private int CalculateRequiredBattery(Drone drone, Mission mission)
     {
         int total = 0;
-        var previous = new RoutePoint(0, 0, 0);
+        var previous = drone.Position;
 
         foreach (var point in mission.Points)
         {
             double distance = previous.DistanceTo(point);
-            total += (int)Math.Ceiling(distance / 10);
+            total += BatteryConsumption.Calculate(distance);
             previous = point;
         }
+
         double returnDistance = previous.DistanceTo(new RoutePoint(0, 0, 0));
-        total += (int)Math.Ceiling(returnDistance / 10);
+        total += BatteryConsumption.Calculate(returnDistance);
         return total;
     }
 }

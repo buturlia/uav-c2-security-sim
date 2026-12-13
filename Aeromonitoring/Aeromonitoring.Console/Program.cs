@@ -22,41 +22,48 @@ validator
     .SetNext(new FreshnessValidator(TimeSpan.FromMinutes(5)))
     .SetNext(new ReplayValidator(nonceStore));
 
-DroneCommand CreateCommand(long timestamp)
+var commandService = new CommandService(validator, journal);
+
+DroneCommand CreateCommand(CommandType type, double x, double y, double altitude, long? timestamp = null)
 {
     var unsigned = new DroneCommand(
-        CommandType.FlyTo,
-        "Мультикоптер-1",
-        100, 0, 50,
-        timestamp,
+        type,
+        drone.Name,
+        x, y, altitude,
+        timestamp ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
         Guid.NewGuid().ToString("N"),
         "");
 
     return unsigned.WithSignature(signer.Sign(unsigned));
 }
 
-void Check(string title, DroneCommand command)
-{
-    ValidationResult result = validator.Validate(command);
-    Console.WriteLine(result.IsValid
-        ? $"{title}: команда принята"
-        : $"{title}: отклонена — {result.Error}");
-}
+var takeoff = CreateCommand(CommandType.Takeoff, 0, 0, 0);
+commandService.Execute(drone, takeoff);
 
-var command = CreateCommand(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-Check("Новая команда", command);
-Check("Повтор той же команды", command);
+var fly = CreateCommand(CommandType.FlyTo, 100, 0, 50);
+commandService.Execute(drone, fly);
 
-var stale = CreateCommand(DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds());
-Check("Старая команда", stale);
+var back = CreateCommand(CommandType.ReturnToBase, 0, 0, 0);
+commandService.Execute(drone, back);
 
+Console.WriteLine("--- Повтор команды полёта ---");
+commandService.Execute(drone, fly);
+
+Console.WriteLine("--- Подделка ---");
 var tampered = new DroneCommand(
-    command.Type,
-    command.DroneName,
-    command.X + 1,
-    command.Y,
-    command.Altitude,
-    command.Timestamp,
-    command.Nonce,
-    command.Signature);
-Check("Подделка", tampered);
+    fly.Type,
+    fly.DroneName,
+    fly.X + 1,
+    fly.Y,
+    fly.Altitude,
+    fly.Timestamp,
+    fly.Nonce,
+    fly.Signature);
+commandService.Execute(drone, tampered);
+
+Console.WriteLine("--- Устаревшая команда ---");
+var stale = CreateCommand(
+    CommandType.Takeoff,
+    0, 0, 0,
+    DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds());
+commandService.Execute(drone, stale);
