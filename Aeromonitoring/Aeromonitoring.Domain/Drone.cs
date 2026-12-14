@@ -7,6 +7,9 @@ public class Drone
     public int Battery { get; private set; }
     public DroneState State { get; private set; }
     public RoutePoint Position { get; private set; }
+    public ChannelState Channel { get; private set; }
+    public int SignalLevel { get; private set; }
+    public bool HasConnection => Channel != ChannelState.Lost;
 
     public Drone(string name, DroneType type, int battery = 100)
     {
@@ -21,6 +24,8 @@ public class Drone
         Battery = battery;
         State = DroneState.OnBase;
         Position = new RoutePoint(0, 0, 0);
+        Channel = ChannelState.Normal;
+        SignalLevel = 100;
     }
 
     public void StartFlight()
@@ -59,6 +64,17 @@ public class Drone
             throw new InvalidOperationException("Перемещение возможно только в полёте или при возврате");
 
         Position = point;
+    }
+
+    public void SetChannel(ChannelState state, int signalLevel)
+    {
+        if (signalLevel < 0 || signalLevel > 100)
+            throw new ArgumentOutOfRangeException(
+                nameof(signalLevel),
+                "Уровень сигнала должен быть от 0 до 100");
+
+        Channel = state;
+        SignalLevel = signalLevel;
     }
 
     public void SpendBattery(int amount)

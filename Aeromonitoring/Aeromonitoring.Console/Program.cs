@@ -5,6 +5,8 @@ using Aeromonitoring.Infrastructure;
 
 var journal = new ConsoleJournal();
 var flightService = new FlightService(journal);
+var incidentJournal = new InMemoryIncidentJournal(journal);
+var environmentSimulator = new EnvironmentSimulator(incidentJournal, journal, flightService);
 
 var drones = new List<Drone>
 {
@@ -44,6 +46,8 @@ var menu = new ConsoleMenu(
     missionRepository,
     flightService,
     commandService,
-    signer);
+    signer,
+    environmentSimulator,
+    incidentJournal);
 
 menu.Run();

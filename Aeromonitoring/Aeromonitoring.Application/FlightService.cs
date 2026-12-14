@@ -13,6 +13,9 @@ public class FlightService
 
     public void Fly(Drone drone, Mission mission)
     {
+        if (!drone.HasConnection)
+            throw new InvalidOperationException("Нет связи с дроном");
+
         if (mission.Points.Count == 0)
             throw new InvalidOperationException("В задании нет точек маршрута");
 
@@ -54,6 +57,35 @@ public class FlightService
 
         drone.Land();
         journal.Write($"{drone.Name} вернулся на базу. Заряд: {drone.Battery}%");
+    }
+
+    public void EmergencyReturnToBase(Drone drone, string reason)
+    {
+        if (drone is null)
+            throw new ArgumentNullException(nameof(drone));
+
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("Причина возврата не может быть пустой", nameof(reason));
+
+        if (drone.State != DroneState.Flying)
+            throw new InvalidOperationException("Аварийный возврат возможен только из полёта");
+
+        var basePoint = new RoutePoint(0, 0, 0);
+        double distance = drone.Position.DistanceTo(basePoint);
+        int consumption = BatteryConsumption.Calculate(distance);
+
+        if (drone.Battery < consumption)
+            throw new InvalidOperationException(
+                $"Недостаточно заряда для возврата: нужно {consumption}%, есть {drone.Battery}%");
+
+        drone.ReturnToBase();
+        drone.SpendBattery(consumption);
+        drone.MoveTo(basePoint);
+        drone.Land();
+
+        journal.Write(
+            $"{drone.Name}: аварийный возврат на базу ({reason}). " +
+            $"Участок {distance:F0} м, расход {consumption}%, заряд {drone.Battery}%");
     }
 
     private int CalculateRequiredBattery(Drone drone, Mission mission)

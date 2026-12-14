@@ -11,13 +11,17 @@ public class ConsoleMenu
     private readonly FlightService flightService;
     private readonly CommandService commandService;
     private readonly ICommandSigner signer;
+    private readonly EnvironmentSimulator environmentSimulator;
+    private readonly IIncidentJournal incidentJournal;
 
     public ConsoleMenu(
         IDroneRepository droneRepository,
         IMissionRepository missionRepository,
         FlightService flightService,
         CommandService commandService,
-        ICommandSigner signer)
+        ICommandSigner signer,
+        EnvironmentSimulator environmentSimulator,
+        IIncidentJournal incidentJournal)
     {
         if (droneRepository is null)
             throw new ArgumentNullException(nameof(droneRepository));
@@ -34,11 +38,19 @@ public class ConsoleMenu
         if (signer is null)
             throw new ArgumentNullException(nameof(signer));
 
+        if (environmentSimulator is null)
+            throw new ArgumentNullException(nameof(environmentSimulator));
+
+        if (incidentJournal is null)
+            throw new ArgumentNullException(nameof(incidentJournal));
+
         this.droneRepository = droneRepository;
         this.missionRepository = missionRepository;
         this.flightService = flightService;
         this.commandService = commandService;
         this.signer = signer;
+        this.environmentSimulator = environmentSimulator;
+        this.incidentJournal = incidentJournal;
     }
 
     public void Run()
@@ -51,6 +63,9 @@ public class ConsoleMenu
             Console.WriteLine("2. Показать миссии");
             Console.WriteLine("3. Отправить команду");
             Console.WriteLine("4. Выполнить миссию");
+            Console.WriteLine("5. Симулировать событие");
+            Console.WriteLine("6. Показать журнал инцидентов");
+            Console.WriteLine("7. Восстановить связь");
             Console.WriteLine("0. Выход");
             Console.Write("Выбор: ");
 
@@ -72,6 +87,18 @@ public class ConsoleMenu
 
                 case "4":
                     ExecuteMission();
+                    break;
+
+                case "5":
+                    SimulateEvent();
+                    break;
+
+                case "6":
+                    ShowIncidents();
+                    break;
+
+                case "7":
+                    RestoreConnection();
                     break;
 
                 case "0":
@@ -102,6 +129,7 @@ public class ConsoleMenu
             Console.WriteLine(
                 $"{i + 1}. {drone.Name} | {GetTypeName(drone.Type)} | " +
                 $"заряд {drone.Battery}% | {GetStateName(drone.State)} | " +
+                $"связь: {GetChannelName(drone.Channel)} ({drone.SignalLevel}%) | " +
                 $"позиция ({drone.Position.X:F0}; {drone.Position.Y:F0}; {drone.Position.Altitude:F0})");
         }
     }
@@ -176,9 +204,25 @@ public class ConsoleMenu
         ValidationResult result = commandService.Execute(drone, command);
 
         if (!result.IsValid)
+        {
+            var incident = new Incident(
+                DateTimeOffset.UtcNow,
+                drone.Name,
+                IncidentType.CommandRejected,
+                result.Error);
+
+            incidentJournal.Record(incident);
             Console.WriteLine($"Не выполнено: {result.Error}");
+        }
         else
+        {
             Console.WriteLine("Команда выполнена.");
+
+            SimulationResult? lowBattery = environmentSimulator.CheckLowBattery(drone);
+
+            if (lowBattery is not null)
+                Console.WriteLine(lowBattery.Message);
+        }
     }
 
     private void ExecuteMission()
@@ -202,6 +246,52 @@ public class ConsoleMenu
         {
             Console.WriteLine($"Миссия не выполнена: {ex.Message}");
         }
+    }
+
+    private void SimulateEvent()
+    {
+        Drone? drone = SelectDrone();
+
+        if (drone is null)
+            return;
+
+        SimulationResult result = environmentSimulator.Simulate(drone);
+        Console.WriteLine(result.Message);
+    }
+
+    private void ShowIncidents()
+    {
+        IReadOnlyList<Incident> incidents = incidentJournal.All;
+
+        if (incidents.Count == 0)
+        {
+            Console.WriteLine("Инцидентов нет.");
+            return;
+        }
+
+        Console.WriteLine($"Инциденты ({incidents.Count}):");
+
+        for (int i = 0; i < incidents.Count; i++)
+        {
+            Console.WriteLine($"{i + 1}. {incidents[i]}");
+        }
+    }
+
+    private void RestoreConnection()
+    {
+        Drone? drone = SelectDrone();
+
+        if (drone is null)
+            return;
+
+        if (drone.Channel == ChannelState.Normal)
+        {
+            Console.WriteLine("Связь уже в норме.");
+            return;
+        }
+
+        SimulationResult result = environmentSimulator.RestoreConnection(drone);
+        Console.WriteLine(result.Message);
     }
 
     private DroneCommand CreateCommand(
@@ -320,6 +410,17 @@ public class ConsoleMenu
             DroneState.Charging => "заряжается",
             DroneState.Failed => "отказ",
             _ => state.ToString()
+        };
+    }
+
+    private static string GetChannelName(ChannelState channel)
+    {
+        return channel switch
+        {
+            ChannelState.Normal => "норма",
+            ChannelState.Interference => "помехи",
+            ChannelState.Lost => "нет связи",
+            _ => channel.ToString()
         };
     }
 }

@@ -35,6 +35,13 @@ public class CommandService
             return result;
         }
 
+        if (!drone.HasConnection)
+        {
+            result = ValidationResult.Fail("Нет связи с дроном");
+            journal.Write($"{drone.Name}: команда отклонена — {result.Error}");
+            return result;
+        }
+
         if (!string.Equals(drone.Name, command.DroneName, StringComparison.Ordinal))
         {
             result = ValidationResult.Fail("Команда адресована другому дрону");
