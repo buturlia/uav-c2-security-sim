@@ -13,6 +13,7 @@ public class ConsoleMenu
     private readonly ICommandSigner signer;
     private readonly EnvironmentSimulator environmentSimulator;
     private readonly IIncidentJournal incidentJournal;
+    private readonly User currentUser;
 
     public ConsoleMenu(
         IDroneRepository droneRepository,
@@ -21,7 +22,8 @@ public class ConsoleMenu
         CommandService commandService,
         ICommandSigner signer,
         EnvironmentSimulator environmentSimulator,
-        IIncidentJournal incidentJournal)
+        IIncidentJournal incidentJournal,
+        User currentUser)
     {
         if (droneRepository is null)
             throw new ArgumentNullException(nameof(droneRepository));
@@ -44,6 +46,9 @@ public class ConsoleMenu
         if (incidentJournal is null)
             throw new ArgumentNullException(nameof(incidentJournal));
 
+        if (currentUser is null)
+            throw new ArgumentNullException(nameof(currentUser));
+
         this.droneRepository = droneRepository;
         this.missionRepository = missionRepository;
         this.flightService = flightService;
@@ -51,6 +56,7 @@ public class ConsoleMenu
         this.signer = signer;
         this.environmentSimulator = environmentSimulator;
         this.incidentJournal = incidentJournal;
+        this.currentUser = currentUser;
     }
 
     public void Run()
@@ -201,7 +207,7 @@ public class ConsoleMenu
 
         DroneCommand command = CreateCommand(drone, type, x, y, altitude);
 
-        ValidationResult result = commandService.Execute(drone, command);
+        ValidationResult result = commandService.Execute(currentUser, drone, command);
 
         if (!result.IsValid)
         {
@@ -239,7 +245,7 @@ public class ConsoleMenu
 
         try
         {
-            flightService.Fly(drone, mission);
+            flightService.Fly(currentUser, drone, mission);
             Console.WriteLine("Миссия выполнена.");
         }
         catch (InvalidOperationException ex)

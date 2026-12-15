@@ -4,7 +4,20 @@ using Aeromonitoring.Domain;
 using Aeromonitoring.Infrastructure;
 
 var journal = new ConsoleJournal();
-var flightService = new FlightService(journal);
+
+var policy = new SafetyPolicy(
+    maxAltitude: 120,
+    maxFlightTimeMinutes: 30,
+    minBatteryPercent: 20,
+    minSignalLevel: 30,
+    forbiddenZones: new[]
+    {
+        new GeoZone("Зона аэропорта", 300, 0, 40, true)
+    });
+
+var currentUser = new User("Оператор", UserRole.Operator);
+
+var flightService = new FlightService(journal, policy);
 var incidentJournal = new InMemoryIncidentJournal(journal);
 var environmentSimulator = new EnvironmentSimulator(incidentJournal, journal, flightService);
 
@@ -39,7 +52,7 @@ validator
     .SetNext(new FreshnessValidator(TimeSpan.FromMinutes(5)))
     .SetNext(new ReplayValidator(nonceStore));
 
-var commandService = new CommandService(validator, journal);
+var commandService = new CommandService(validator, journal, policy);
 
 var menu = new ConsoleMenu(
     droneRepository,
@@ -48,6 +61,7 @@ var menu = new ConsoleMenu(
     commandService,
     signer,
     environmentSimulator,
-    incidentJournal);
+    incidentJournal,
+    currentUser);
 
 menu.Run();

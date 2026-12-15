@@ -8,6 +8,9 @@ public class CommandServiceTests
 {
     private const string Secret = "test-secret";
 
+    private static readonly User Operator = new("Оператор", UserRole.Operator);
+    private static readonly User Admin = new("Администратор", UserRole.Admin);
+
     [Fact]
     public void Execute_ValidCommand_TakesOff()
     {
@@ -15,7 +18,7 @@ public class CommandServiceTests
         var (service, signer) = CreateService();
         DroneCommand command = TestCommands.Signed(signer, CommandType.Takeoff, drone.Name);
 
-        ValidationResult result = service.Execute(drone, command);
+        ValidationResult result = service.Execute(Operator, drone, command);
 
         Assert.True(result.IsValid);
         Assert.Equal(DroneState.Flying, drone.State);
@@ -32,7 +35,7 @@ public class CommandServiceTests
             CommandType.Takeoff,
             drone.Name);
 
-        ValidationResult result = service.Execute(drone, command);
+        ValidationResult result = service.Execute(Operator, drone, command);
 
         Assert.False(result.IsValid);
         Assert.Contains("подпись", result.Error);
@@ -51,7 +54,7 @@ public class CommandServiceTests
             drone.Name,
             timestamp);
 
-        ValidationResult result = service.Execute(drone, command);
+        ValidationResult result = service.Execute(Operator, drone, command);
 
         Assert.False(result.IsValid);
         Assert.Contains("устарела", result.Error);
@@ -64,8 +67,8 @@ public class CommandServiceTests
         var (service, signer) = CreateService();
         DroneCommand command = TestCommands.Signed(signer, CommandType.Takeoff, drone.Name);
 
-        ValidationResult first = service.Execute(drone, command);
-        ValidationResult second = service.Execute(drone, command);
+        ValidationResult first = service.Execute(Operator, drone, command);
+        ValidationResult second = service.Execute(Operator, drone, command);
 
         Assert.True(first.IsValid);
         Assert.False(second.IsValid);
@@ -80,7 +83,7 @@ public class CommandServiceTests
         var (service, signer) = CreateService();
         DroneCommand command = TestCommands.Signed(signer, CommandType.Takeoff, drone.Name);
 
-        ValidationResult result = service.Execute(drone, command);
+        ValidationResult result = service.Execute(Operator, drone, command);
 
         Assert.False(result.IsValid);
         Assert.Contains("Нет связи", result.Error);
@@ -97,13 +100,103 @@ public class CommandServiceTests
             CommandType.Takeoff,
             "Дрон-2");
 
-        ValidationResult result = service.Execute(drone, command);
+        ValidationResult result = service.Execute(Operator, drone, command);
 
         Assert.False(result.IsValid);
         Assert.Contains("другому дрону", result.Error);
     }
 
-    private static (CommandService Service, CommandSigner Signer) CreateService()
+    [Fact]
+    public void Execute_Admin_Rejects()
+    {
+        var drone = new Drone("Дрон-1", DroneType.Multirotor);
+        var (service, signer) = CreateService();
+        DroneCommand command = TestCommands.Signed(signer, CommandType.Takeoff, drone.Name);
+
+        ValidationResult result = service.Execute(Admin, drone, command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("только оператор", result.Error);
+        Assert.Equal(DroneState.OnBase, drone.State);
+    }
+
+    [Fact]
+    public void Execute_AltitudeAboveLimit_Rejects()
+    {
+        var drone = new Drone("Дрон-1", DroneType.Multirotor);
+        var (service, signer) = CreateService();
+        DroneCommand command = TestCommands.Signed(
+            signer,
+            CommandType.FlyTo,
+            drone.Name,
+            altitude: 150);
+
+        ValidationResult result = service.Execute(Operator, drone, command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("превышает лимит", result.Error);
+    }
+
+    [Fact]
+    public void Execute_ForbiddenZone_Rejects()
+    {
+        var policy = new SafetyPolicy(
+            forbiddenZones: new[]
+            {
+                new GeoZone("Зона аэропорта", 300, 0, 40, true)
+            });
+
+        var drone = new Drone("Дрон-1", DroneType.Multirotor);
+        var (service, signer) = CreateService(policy);
+        DroneCommand command = TestCommands.Signed(
+            signer,
+            CommandType.FlyTo,
+            drone.Name,
+            x: 300,
+            altitude: 50);
+
+        ValidationResult result = service.Execute(Operator, drone, command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("запрещённую зону", result.Error);
+    }
+
+    [Fact]
+    public void Execute_LowBatteryTakeoff_Rejects()
+    {
+        var drone = new Drone("Дрон-1", DroneType.Multirotor, 10);
+        var (service, signer) = CreateService();
+        DroneCommand command = TestCommands.Signed(signer, CommandType.Takeoff, drone.Name);
+
+        ValidationResult result = service.Execute(Operator, drone, command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("не выше порога", result.Error);
+        Assert.Equal(DroneState.OnBase, drone.State);
+    }
+
+    [Fact]
+    public void Execute_LowBatteryReturnToBase_Allowed()
+    {
+        var drone = new Drone("Дрон-1", DroneType.Multirotor, 10);
+        drone.StartFlight();
+        drone.MoveTo(new RoutePoint(100, 0, 0));
+
+        var (service, signer) = CreateService();
+        DroneCommand command = TestCommands.Signed(
+            signer,
+            CommandType.ReturnToBase,
+            drone.Name);
+
+        ValidationResult result = service.Execute(Operator, drone, command);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(DroneState.OnBase, drone.State);
+        Assert.Equal(0, drone.Battery);
+    }
+
+    private static (CommandService Service, CommandSigner Signer) CreateService(
+        SafetyPolicy? policy = null)
     {
         var signer = new CommandSigner(Secret);
         var nonceStore = new InMemoryNonceStore(TimeSpan.FromMinutes(5));
@@ -113,6 +206,11 @@ public class CommandServiceTests
             .SetNext(new FreshnessValidator(TimeSpan.FromMinutes(5)))
             .SetNext(new ReplayValidator(nonceStore));
 
-        return (new CommandService(validator, new ListJournal()), signer);
+        var service = new CommandService(
+            validator,
+            new ListJournal(),
+            policy ?? new SafetyPolicy());
+
+        return (service, signer);
     }
 }

@@ -6,8 +6,12 @@ public class CommandService
 {
     private readonly ICommandValidator validator;
     private readonly IJournal journal;
+    private readonly SafetyPolicy policy;
 
-    public CommandService(ICommandValidator validator, IJournal journal)
+    public CommandService(
+        ICommandValidator validator,
+        IJournal journal,
+        SafetyPolicy policy)
     {
         if (validator is null)
             throw new ArgumentNullException(nameof(validator));
@@ -15,12 +19,19 @@ public class CommandService
         if (journal is null)
             throw new ArgumentNullException(nameof(journal));
 
+        if (policy is null)
+            throw new ArgumentNullException(nameof(policy));
+
         this.validator = validator;
         this.journal = journal;
+        this.policy = policy;
     }
 
-    public ValidationResult Execute(Drone drone, DroneCommand command)
+    public ValidationResult Execute(User user, Drone drone, DroneCommand command)
     {
+        if (user is null)
+            throw new ArgumentNullException(nameof(user));
+
         if (drone is null)
             throw new ArgumentNullException(nameof(drone));
 
@@ -30,23 +41,32 @@ public class CommandService
         ValidationResult result = validator.Validate(command);
 
         if (!result.IsValid)
-        {
-            journal.Write($"{drone.Name}: команда отклонена — {result.Error}");
-            return result;
-        }
+            return Reject(drone, result.Error);
+
+        if (!user.CanControlFlight)
+            return Reject(drone, "Управлять полётом может только оператор");
 
         if (!drone.HasConnection)
-        {
-            result = ValidationResult.Fail("Нет связи с дроном");
-            journal.Write($"{drone.Name}: команда отклонена — {result.Error}");
-            return result;
-        }
+            return Reject(drone, "Нет связи с дроном");
 
         if (!string.Equals(drone.Name, command.DroneName, StringComparison.Ordinal))
+            return Reject(drone, "Команда адресована другому дрону");
+
+        if ((command.Type == CommandType.Takeoff || command.Type == CommandType.FlyTo)
+            && drone.Battery <= policy.MinBatteryPercent)
         {
-            result = ValidationResult.Fail("Команда адресована другому дрону");
-            journal.Write($"{drone.Name}: команда отклонена — {result.Error}");
-            return result;
+            return Reject(
+                drone,
+                $"Заряд {drone.Battery}% не выше порога {policy.MinBatteryPercent}%");
+        }
+
+        if (command.Type == CommandType.FlyTo)
+        {
+            var target = new RoutePoint(command.X, command.Y, command.Altitude);
+            string? violation = policy.CheckPoint(target);
+
+            if (violation is not null)
+                return Reject(drone, violation);
         }
 
         try
@@ -61,6 +81,13 @@ public class CommandService
         }
 
         return ValidationResult.Success();
+    }
+
+    private ValidationResult Reject(Drone drone, string error)
+    {
+        ValidationResult result = ValidationResult.Fail(error);
+        journal.Write($"{drone.Name}: команда отклонена — {result.Error}");
+        return result;
     }
 
     private void Apply(Drone drone, DroneCommand command)

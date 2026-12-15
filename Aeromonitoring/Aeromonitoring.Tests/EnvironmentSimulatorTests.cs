@@ -150,7 +150,7 @@ public class EnvironmentSimulatorTests
     {
         var journal = new ListJournal();
         var incidents = new ListIncidentJournal();
-        var flightService = new FlightService(journal);
+        var flightService = new FlightService(journal, new SafetyPolicy());
         var simulator = new EnvironmentSimulator(
             incidents,
             journal,
