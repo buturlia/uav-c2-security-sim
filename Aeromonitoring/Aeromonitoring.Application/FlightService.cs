@@ -5,19 +5,44 @@ namespace Aeromonitoring.Application;
 public class FlightService
 {
     private readonly IJournal journal;
+    private readonly SafetyPolicy policy;
 
-    public FlightService(IJournal journal)
+    public FlightService(IJournal journal, SafetyPolicy policy)
     {
+        if (journal is null)
+            throw new ArgumentNullException(nameof(journal));
+
+        if (policy is null)
+            throw new ArgumentNullException(nameof(policy));
+
         this.journal = journal;
+        this.policy = policy;
     }
 
-    public void Fly(Drone drone, Mission mission)
+    public void Fly(User user, Drone drone, Mission mission)
     {
+        if (user is null)
+            throw new ArgumentNullException(nameof(user));
+
+        if (drone is null)
+            throw new ArgumentNullException(nameof(drone));
+
+        if (mission is null)
+            throw new ArgumentNullException(nameof(mission));
+
+        if (!user.CanControlFlight)
+            throw new InvalidOperationException("Управлять полётом может только оператор");
+
         if (!drone.HasConnection)
             throw new InvalidOperationException("Нет связи с дроном");
 
         if (mission.Points.Count == 0)
             throw new InvalidOperationException("В задании нет точек маршрута");
+
+        string? violation = policy.CheckMission(mission, drone.Position, drone.Speed);
+
+        if (violation is not null)
+            throw new InvalidOperationException(violation);
 
         int required = CalculateRequiredBattery(drone, mission);
 

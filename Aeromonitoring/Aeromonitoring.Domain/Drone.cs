@@ -11,6 +11,14 @@ public class Drone
     public int SignalLevel { get; private set; }
     public bool HasConnection => Channel != ChannelState.Lost;
 
+    public double Speed => Type switch
+    {
+        DroneType.Multirotor => 15,
+        DroneType.FixedWing => 30,
+        DroneType.Vtol => 25,
+        _ => 15
+    };
+
     public Drone(string name, DroneType type, int battery = 100)
     {
         if (string.IsNullOrWhiteSpace(name))
