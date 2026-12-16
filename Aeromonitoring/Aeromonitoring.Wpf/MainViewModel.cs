@@ -24,7 +24,9 @@ public class MainViewModel : ObservableObject, IDisposable
     private readonly IIncidentJournal incidentJournal;
     private readonly FleetSimulation fleetSimulation;
     private readonly SafetyPolicy policy;
-    private readonly User currentUser;
+    private readonly User operatorUser;
+    private readonly User adminUser;
+    private User currentUser;
     private readonly DispatcherTimer timer;
     private readonly Stopwatch stepWatch = new();
 
@@ -63,6 +65,14 @@ public class MainViewModel : ObservableObject, IDisposable
         this.fleetSimulation = fleetSimulation ?? throw new ArgumentNullException(nameof(fleetSimulation));
         this.policy = policy ?? throw new ArgumentNullException(nameof(policy));
         this.currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
+
+        operatorUser = currentUser.Role == UserRole.Operator
+            ? currentUser
+            : new User("Оператор", UserRole.Operator);
+
+        adminUser = currentUser.Role == UserRole.Admin
+            ? currentUser
+            : new User("Администратор", UserRole.Admin);
 
         Drones = new ObservableCollection<DroneItemViewModel>(
             droneRepository.GetAll().Select(drone => new DroneItemViewModel(drone, flightService)));
@@ -117,6 +127,12 @@ public class MainViewModel : ObservableObject, IDisposable
             _ => SelectedDrone is not null
                  && SelectedDrone.Drone.Channel != ChannelState.Normal);
 
+        SwitchUserCommand = new RelayCommand(_ => SwitchUser());
+
+        ExportIncidentsCommand = new RelayCommand(
+            _ => ExportIncidents(),
+            _ => CanExportJournal && incidentJournal.All.Count > 0);
+
         TogglePauseCommand = new RelayCommand(_ => TogglePause());
 
         SetSpeedCommand = new RelayCommand(parameter => SetSimulationSpeed(parameter));
@@ -167,6 +183,10 @@ public class MainViewModel : ObservableObject, IDisposable
     public RelayCommand SimulateCommand { get; }
 
     public RelayCommand RestoreConnectionCommand { get; }
+
+    public RelayCommand SwitchUserCommand { get; }
+
+    public RelayCommand ExportIncidentsCommand { get; }
 
     public RelayCommand TogglePauseCommand { get; }
 
@@ -266,6 +286,12 @@ public class MainViewModel : ObservableObject, IDisposable
     public bool CanEditMissions => currentUser.CanControlFlight;
 
     public bool CanControlFlight => currentUser.CanControlFlight;
+
+    public bool CanExportJournal => currentUser.Role == UserRole.Admin;
+
+    public string ExportButtonToolTip => CanExportJournal
+        ? "Сохранить журнал инцидентов в файл (CSV или TXT)"
+        : "Экспорт журнала доступен администратору. Нажмите «Сменить роль».";
 
     public int FleetCount => Drones.Count;
 
@@ -405,6 +431,127 @@ public class MainViewModel : ObservableObject, IDisposable
             SetStatus(result.Messages[^1], result.HasAlerts ? WarnColor : InfoColor);
 
         Refresh();
+    }
+
+    private void SwitchUser()
+    {
+        currentUser = currentUser.Role == UserRole.Admin ? operatorUser : adminUser;
+
+        OnPropertyChanged(nameof(UserCaption));
+        OnPropertyChanged(nameof(CanControlFlight));
+        OnPropertyChanged(nameof(CanEditMissions));
+        OnPropertyChanged(nameof(CanExportJournal));
+        OnPropertyChanged(nameof(ExportButtonToolTip));
+
+        SetStatus(
+            currentUser.Role == UserRole.Admin
+                ? "Вход выполнен: администратор. Управление полётом недоступно."
+                : "Вход выполнен: оператор. Управление полётом доступно.",
+            InfoColor);
+
+        RefreshCommands();
+    }
+
+    private void ExportIncidents()
+    {
+        if (!CanExportJournal)
+        {
+            SetStatus("Экспорт журнала доступен только администратору.", WarnColor);
+            return;
+        }
+
+        List<Incident> incidents = incidentJournal.All
+            .OrderBy(incident => incident.OccurredAt)
+            .ToList();
+
+        if (incidents.Count == 0)
+        {
+            SetStatus("Журнал пуст — экспортировать нечего.", WarnColor);
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Экспорт журнала инцидентов",
+            Filter = "CSV (*.csv)|*.csv|Текстовый файл (*.txt)|*.txt",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            FileName = $"incidents_{DateTime.Now:yyyyMMdd_HHmmss}"
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        bool asText = string.Equals(
+            System.IO.Path.GetExtension(dialog.FileName),
+            ".txt",
+            StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            string content = asText ? BuildIncidentsText(incidents) : BuildIncidentsCsv(incidents);
+
+            System.IO.File.WriteAllText(
+                dialog.FileName,
+                content,
+                new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            SetStatus(
+                $"Журнал экспортирован: {incidents.Count} записей → {dialog.FileName}",
+                GoodColor);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Не удалось сохранить журнал: {ex.Message}", BadColor);
+        }
+    }
+
+    private static string BuildIncidentsCsv(IEnumerable<Incident> incidents)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.AppendLine("Время;Аппарат;Тип;Описание;X;Y");
+
+        foreach (Incident incident in incidents)
+        {
+            string time = incident.OccurredAt.ToLocalTime()
+                .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            string x = incident.X?.ToString("F0", CultureInfo.InvariantCulture) ?? "";
+            string y = incident.Y?.ToString("F0", CultureInfo.InvariantCulture) ?? "";
+
+            builder.AppendLine(string.Join(
+                ";",
+                EscapeCsv(time),
+                EscapeCsv(incident.DroneName),
+                EscapeCsv(incident.TypeName),
+                EscapeCsv(incident.Description),
+                x,
+                y));
+        }
+
+        return builder.ToString();
+    }
+
+    private static string BuildIncidentsText(IEnumerable<Incident> incidents)
+    {
+        var builder = new System.Text.StringBuilder();
+
+        foreach (Incident incident in incidents)
+        {
+            string date = incident.OccurredAt.ToLocalTime()
+                .ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
+            builder.AppendLine($"{date} {incident}");
+        }
+
+        return builder.ToString();
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        if (value.IndexOfAny(new[] { ';', '"', '\n', '\r' }) < 0)
+            return value;
+
+        return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
     private void TogglePause()
@@ -634,6 +781,7 @@ public class MainViewModel : ObservableObject, IDisposable
         DeleteMissionCommand.RaiseCanExecuteChanged();
         SimulateCommand.RaiseCanExecuteChanged();
         RestoreConnectionCommand.RaiseCanExecuteChanged();
+        ExportIncidentsCommand.RaiseCanExecuteChanged();
     }
 
     private void SetStatus(string message, string color)
