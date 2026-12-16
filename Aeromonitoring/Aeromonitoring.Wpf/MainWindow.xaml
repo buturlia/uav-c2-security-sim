@@ -1,0 +1,658 @@
+﻿<Window x:Class="Aeromonitoring.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Аэромониторинг — центр управления"
+        Width="1200"
+        Height="720"
+        MinWidth="1080"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal">
+                <Border Width="5"
+                        Height="46"
+                        Background="{StaticResource AccentBrush}"
+                        CornerRadius="3"
+                        Margin="0,0,14,0" />
+                <StackPanel>
+                    <TextBlock Text="АЭРОМОНИТОРИНГ"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="Центр управления полётными заданиями"
+                               FontSize="12"
+                               Foreground="{StaticResource MutedBrush}"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                <Border Background="#11251F"
+                        BorderBrush="#26573D"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="12,7"
+                        Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Fill="{StaticResource GoodBrush}"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,8,0" />
+                        <TextBlock Text="СИСТЕМА АКТИВНА"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource GoodBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="12,6">
+                    <StackPanel>
+                        <TextBlock Text="{Binding CurrentTimeText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding UserCaption}"
+                                   FontSize="10"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   HorizontalAlignment="Right" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Panel}">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <TextBlock Text="ПАРК БПЛА" Style="{StaticResource SectionTitle}" />
+                        <Border HorizontalAlignment="Right"
+                                Background="#162538"
+                                CornerRadius="6"
+                                Padding="7,2">
+                            <TextBlock Text="{Binding FleetCount}"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <ListBox Grid.Row="1"
+                             Margin="0,10,0,8"
+                             ItemsSource="{Binding Drones}"
+                             SelectedItem="{Binding SelectedDrone}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource SurfaceAltBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="11">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                <TextBlock Text="{Binding TypeName}"
+                                                           FontSize="9"
+                                                           Foreground="{StaticResource MutedBrush}" />
+                                                <TextBlock Text=" · "
+                                                           FontSize="9"
+                                                           Foreground="{StaticResource MutedBrush}" />
+                                                <TextBlock Text="{Binding StateName}"
+                                                           FontSize="9"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{Binding StateColor}" />
+                                            </StackPanel>
+                                            <ProgressBar Value="{Binding Battery}"
+                                                         Maximum="100"
+                                                         Margin="0,8,0,0"
+                                                         Foreground="{Binding BatteryColor}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1"
+                                                    HorizontalAlignment="Right"
+                                                    Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding BatteryText}"
+                                                       FontSize="16"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Right"
+                                                       Foreground="{Binding BatteryColor}" />
+                                            <TextBlock Text="{Binding SignalText}"
+                                                       FontSize="9"
+                                                       Foreground="{StaticResource MutedBrush}"
+                                                       HorizontalAlignment="Right"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Grid.Row="2"
+                            Background="#0D1929"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8">
+                        <StackPanel>
+                            <TextBlock Text="СОВЕТ"
+                                       FontSize="9"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Text="Выберите аппарат, задание и выполните команду."
+                                       FontSize="9"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Panel}">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <StackPanel>
+                            <TextBlock Text="КАРТА РАЙОНА" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Маршруты, зоны ограничения и телеметрия"
+                                       FontSize="10"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding SelectedMission.Name, FallbackValue=Задание не выбрано}"
+                                       HorizontalAlignment="Right"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedMission.Details, FallbackValue=—}"
+                                       HorizontalAlignment="Right"
+                                       FontSize="9"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="ЗАДАНИЕ"
+                                   Style="{StaticResource SectionTitle}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+
+                        <ListBox Grid.Column="1"
+                                 ItemsSource="{Binding Missions}"
+                                 SelectedItem="{Binding SelectedMission}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Margin" Value="0,0,6,4" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Chip"
+                                                        Background="{StaticResource SurfaceAltBrush}"
+                                                        BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="7"
+                                                        Padding="10,5">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Chip" Property="Background" Value="#10304A" />
+                                                        <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <Border Grid.Row="2"
+                            Margin="0,8,0,0"
+                            Background="#091321"
+                            BorderBrush="#20354B"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            ClipToBounds="True">
+                        <Grid>
+                            <Canvas x:Name="MapCanvas"
+                                    Background="Transparent"
+                                    SizeChanged="MapCanvas_SizeChanged" />
+
+                            <Border HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Margin="12"
+                                    Background="#D9101D2E"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="10,8"
+                                    IsHitTestVisible="False">
+                                <WrapPanel Width="420">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="{StaticResource GoodBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="На базе"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="{StaticResource AccentBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="В воздухе"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="{StaticResource WarnBrush}"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="Возврат"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="#3BFF6B6B"
+                                                 Stroke="{StaticResource BadBrush}"
+                                                 StrokeThickness="1"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="Запретная зона"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="14" Height="3"
+                                                Background="{StaticResource AccentBrush}"
+                                                CornerRadius="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,6,0" />
+                                        <TextBlock Text="Маршрут"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                </WrapPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="3" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="X, м" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding TargetX, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Y, м" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding TargetY, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Высота, м" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding TargetAltitude, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="6"
+                                Content="Лететь в точку"
+                                Command="{Binding FlyToCommand}"
+                                Style="{StaticResource BaseButton}"
+                                VerticalAlignment="Bottom"
+                                Margin="10,0,0,0" />
+                    </Grid>
+
+                    <WrapPanel Grid.Row="4" Margin="0,10,0,0">
+                        <Button Content="Выполнить задание"
+                                Command="{Binding ExecuteMissionCommand}"
+                                Style="{StaticResource PrimaryButton}" />
+                        <Button Content="Взлёт"
+                                Command="{Binding TakeoffCommand}"
+                                Style="{StaticResource BaseButton}" />
+                        <Button Content="Посадка"
+                                Command="{Binding LandCommand}"
+                                Style="{StaticResource BaseButton}" />
+                        <Button Content="Возврат на базу"
+                                Command="{Binding ReturnCommand}"
+                                Style="{StaticResource BaseButton}" />
+                        <Button Content="Имитация события"
+                                Command="{Binding SimulateCommand}"
+                                Style="{StaticResource BaseButton}" />
+                        <Button Content="Восстановить связь"
+                                Command="{Binding RestoreConnectionCommand}"
+                                Style="{StaticResource BaseButton}" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="4" Style="{StaticResource Panel}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="ТЕЛЕМЕТРИЯ" Style="{StaticResource SectionTitle}" />
+
+                    <Border Grid.Row="1"
+                            Background="{StaticResource SurfaceAltBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            Padding="12"
+                            Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedDrone.Name, FallbackValue=Аппарат не выбран}"
+                                           FontSize="16"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding SelectedDrone.TypeName, FallbackValue=—}"
+                                           FontSize="10"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           Margin="0,3,0,0" />
+                            </StackPanel>
+
+                            <Border Grid.Column="1"
+                                    Background="#0E2A21"
+                                    BorderBrush="#26573D"
+                                    BorderThickness="1"
+                                    CornerRadius="7"
+                                    Padding="8,4"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SelectedDrone.StateName, FallbackValue=—}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{Binding SelectedDrone.StateColor, FallbackValue=#8FA6C0}" />
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="2" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
+                            <TextBlock Text="ЗАРЯД" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.BatteryText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}"
+                                       Foreground="{Binding SelectedDrone.BatteryColor, FallbackValue=#EAF3FF}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
+                            <TextBlock Text="СИГНАЛ" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.SignalText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,10">
+                            <TextBlock Text="КАНАЛ" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.ChannelName, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}"
+                                       Foreground="{Binding SelectedDrone.ChannelColor, FallbackValue=#EAF3FF}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,10">
+                            <TextBlock Text="СКОРОСТЬ" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.SpeedText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2">
+                            <TextBlock Text="ПОЛОЖЕНИЕ" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.PositionText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="3" Margin="0,16,0,8">
+                        <TextBlock Text="ИНЦИДЕНТЫ" Style="{StaticResource SectionTitle}" />
+                        <Border HorizontalAlignment="Right"
+                                Background="#2A1C1C"
+                                BorderBrush="#5A2C2C"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="7,2">
+                            <TextBlock Text="{Binding IncidentCount}"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource BadBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="4">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Incidents}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource SurfaceAltBrush}"
+                                                BorderBrush="{StaticResource BorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10"
+                                                Margin="0,0,0,7">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding TypeName}"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource WarnBrush}" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding OccurredAt, StringFormat={}{0:HH:mm:ss}}"
+                                                               FontSize="10"
+                                                               Foreground="{StaticResource MutedBrush}" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding DroneName}"
+                                                           FontSize="10"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding Description}"
+                                                           FontSize="10"
+                                                           Foreground="{StaticResource MutedBrush}"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <TextBlock Text="Инцидентов пока нет"
+                                   FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasIncidents}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2"
+                Style="{StaticResource Panel}"
+                Padding="14,10"
+                Margin="0,18,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid VerticalAlignment="Center" Margin="0,0,18,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Ellipse Width="8"
+                             Height="8"
+                             Fill="{Binding StatusColor}"
+                             VerticalAlignment="Center"
+                             Margin="0,0,9,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding StatusMessage}"
+                               FontSize="11"
+                               Foreground="{StaticResource MutedBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Margin="0,0,22,0">
+                        <TextBlock Text="НА БАЗЕ" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding DronesOnBase}"
+                                   FontSize="17"
+                                   FontWeight="Bold" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,0,22,0">
+                        <TextBlock Text="В ВОЗДУХЕ" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding DronesInAir}"
+                                   FontSize="17"
+                                   FontWeight="Bold" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,0,22,0">
+                        <TextBlock Text="СРЕДНИЙ ЗАРЯД" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding AverageBattery, StringFormat={}{0}%}"
+                                   FontSize="17"
+                                   FontWeight="Bold" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <TextBlock Text="ИНЦИДЕНТЫ 24 Ч" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding IncidentsToday}"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource WarnBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
