@@ -48,6 +48,14 @@
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         VerticalAlignment="Center">
+                <Button Content="Сменить роль"
+        Command="{Binding SwitchUserCommand}"
+        Style="{StaticResource BaseButton}"
+        ToolTip="Переключиться между оператором и администратором"
+        Padding="10,6"
+        Margin="0,0,12,0"
+        FontSize="11"
+        VerticalAlignment="Center" />
                 <Border Background="#11251F"
                         BorderBrush="#26573D"
                         BorderThickness="1"
@@ -653,17 +661,28 @@
 
                     <Grid Grid.Row="3" Margin="0,16,0,8">
                         <TextBlock Text="ИНЦИДЕНТЫ" Style="{StaticResource SectionTitle}" />
-                        <Border HorizontalAlignment="Right"
-                                Background="#2A1C1C"
-                                BorderBrush="#5A2C2C"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="7,2">
-                            <TextBlock Text="{Binding IncidentCount}"
-                                       FontSize="10"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource BadBrush}" />
-                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Экспорт"
+            Command="{Binding ExportIncidentsCommand}"
+            ToolTip="{Binding ExportButtonToolTip}"
+            ToolTipService.ShowOnDisabled="True"
+            Style="{StaticResource BaseButton}"
+            Padding="8,2"
+            Margin="0,0,8,0"
+            FontSize="10"
+            VerticalAlignment="Center" />
+                            <Border Background="#2A1C1C"
+            BorderBrush="#5A2C2C"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="7,2"
+            VerticalAlignment="Center">
+                                <TextBlock Text="{Binding IncidentCount}"
+                   FontSize="10"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource BadBrush}" />
+                            </Border>
+                        </StackPanel>
                     </Grid>
 
                     <Grid Grid.Row="4">
