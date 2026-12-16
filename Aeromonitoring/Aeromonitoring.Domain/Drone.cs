@@ -2,9 +2,13 @@
 
 public class Drone
 {
+    private double batteryLevel;
+
     public string Name { get; }
     public DroneType Type { get; }
-    public int Battery { get; private set; }
+    public PayloadType Payload { get; }
+    public int Battery => (int)Math.Round(batteryLevel, MidpointRounding.AwayFromZero);
+    public double BatteryLevel => batteryLevel;
     public DroneState State { get; private set; }
     public RoutePoint Position { get; private set; }
     public ChannelState Channel { get; private set; }
@@ -19,7 +23,7 @@ public class Drone
         _ => 15
     };
 
-    public Drone(string name, DroneType type, int battery = 100)
+    public Drone(string name, DroneType type, int battery = 100, PayloadType payload = PayloadType.Camera)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Имя дрона не может быть пустым");
@@ -29,7 +33,8 @@ public class Drone
 
         Name = name;
         Type = type;
-        Battery = battery;
+        Payload = payload;
+        batteryLevel = battery;
         State = DroneState.OnBase;
         Position = new RoutePoint(0, 0, 0);
         Channel = ChannelState.Normal;
@@ -38,8 +43,8 @@ public class Drone
 
     public void StartFlight()
     {
-        if (State != DroneState.OnBase)
-            throw new InvalidOperationException("Дрон может вылететь только с базы");
+        if (State != DroneState.OnBase && State != DroneState.Charging)
+            throw new InvalidOperationException("Дрон может вылететь только с базы или с зарядки");
 
         if (Battery <= 0)
             throw new InvalidOperationException("Нельзя вылететь с пустым зарядом");
@@ -60,7 +65,36 @@ public class Drone
         if (State != DroneState.Flying && State != DroneState.Returning)
             throw new InvalidOperationException("Посадка возможна только из полёта или возврата");
 
+        Position = new RoutePoint(0, 0, 0);
         State = DroneState.OnBase;
+    }
+
+    public void StartCharging()
+    {
+        if (State != DroneState.OnBase)
+            throw new InvalidOperationException("Зарядка возможна только на базе");
+
+        if (batteryLevel >= 100 - 1e-9)
+            throw new InvalidOperationException("Батарея уже полностью заряжена");
+
+        State = DroneState.Charging;
+    }
+
+    public void CompleteCharging()
+    {
+        if (State != DroneState.Charging)
+            throw new InvalidOperationException("Завершить зарядку можно только во время зарядки");
+
+        batteryLevel = 100;
+        State = DroneState.OnBase;
+    }
+
+    public void Fail()
+    {
+        if (State != DroneState.Flying && State != DroneState.Returning)
+            throw new InvalidOperationException("Отказ возможен только в полёте или при возврате");
+
+        State = DroneState.Failed;
     }
 
     public void MoveTo(RoutePoint point)
@@ -85,25 +119,19 @@ public class Drone
         SignalLevel = signalLevel;
     }
 
-    public void SpendBattery(int amount)
+    public void SpendBattery(double amount)
     {
-        if (amount < 0)
+        if (double.IsNaN(amount) || double.IsInfinity(amount) || amount < 0)
             throw new ArgumentException("Расход не может быть отрицательным");
 
-        Battery -= amount;
-
-        if (Battery < 0)
-            Battery = 0;
+        batteryLevel = Math.Max(0, batteryLevel - amount);
     }
 
-    public void Charge(int amount)
+    public void Charge(double amount)
     {
-        if (amount < 0)
+        if (double.IsNaN(amount) || double.IsInfinity(amount) || amount < 0)
             throw new ArgumentException("Заряд не может быть отрицательным");
 
-        Battery += amount;
-
-        if (Battery > 100)
-            Battery = 100;
+        batteryLevel = Math.Min(100, batteryLevel + amount);
     }
 }

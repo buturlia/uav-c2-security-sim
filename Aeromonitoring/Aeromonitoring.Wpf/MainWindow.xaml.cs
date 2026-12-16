@@ -23,6 +23,14 @@ public partial class MainWindow : Window
     private static readonly Brush ReturningBrush = CreateBrush(255, 200, 87);
     private static readonly Brush ChargingBrush = CreateBrush(121, 224, 232);
     private static readonly Brush SurfaceBrush = CreateBrush(9, 19, 33);
+    private static readonly Brush SlotFillBrush = CreateBrush(15, 34, 56);
+    private static readonly Brush SlotStrokeBrush = CreateBrush(43, 74, 102);
+    private static readonly Brush IncidentWarnFill = CreateBrush(90, 255, 200, 87);
+    private static readonly Brush IncidentDangerFill = CreateBrush(90, 255, 107, 107);
+
+    private const int BaseSlotCount = 4;
+    private const double BaseSlotSpacing = 21;
+    private const double BaseSlotOffsetX = 26;
 
     private readonly MainViewModel viewModel;
     private bool disposed;
@@ -147,17 +155,19 @@ public partial class MainWindow : Window
         DrawGrid(Project, bounds, height);
         DrawZones(Project, scale);
         DrawRoutes(Project);
+        DrawBaseSlots(Project);
         DrawBase(Project);
+        DrawIncidents(Project);
         DrawDrones(Project, width);
         DrawScaleBar(width, height, scale);
     }
 
     private MapBounds CalculateBounds()
     {
-        double minX = -70;
-        double maxX = 330;
-        double minY = -90;
-        double maxY = 220;
+        double minX = 0;
+        double maxX = 0;
+        double minY = 0;
+        double maxY = 0;
 
         foreach (GeoZone zone in viewModel.ForbiddenZones)
         {
@@ -186,7 +196,12 @@ public partial class MainWindow : Window
             maxY = Math.Max(maxY, drone.Drone.Position.Y);
         }
 
-        return new MapBounds(minX - 25, maxX + 25, minY - 25, maxY + 25);
+        double spanX = Math.Max(maxX - minX, 1000);
+        double spanY = Math.Max(maxY - minY, 1000);
+        double padX = Math.Max(250, spanX * 0.1);
+        double padY = Math.Max(250, spanY * 0.1);
+
+        return new MapBounds(minX - padX, maxX + padX, minY - padY, maxY + padY);
     }
 
     private void DrawGrid(
@@ -194,7 +209,8 @@ public partial class MainWindow : Window
         MapBounds bounds,
         double height)
     {
-        const double step = 50;
+        double span = Math.Max(bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY);
+        double step = ChooseNiceStep(span / 9.0);
 
         double startX = Math.Ceiling(bounds.MinX / step) * step;
 
@@ -214,20 +230,17 @@ public partial class MainWindow : Window
                 SnapsToDevicePixels = true
             });
 
-            if (Math.Abs(x % 100) < 0.01)
+            var label = new TextBlock
             {
-                var label = new TextBlock
-                {
-                    Text = $"{x:F0}",
-                    FontSize = 9,
-                    Foreground = GridTextBrush
-                };
+                Text = $"{x:F0}",
+                FontSize = 9,
+                Foreground = GridTextBrush
+            };
 
-                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Canvas.SetLeft(label, top.X + 3);
-                Canvas.SetTop(label, height - 16);
-                MapCanvas.Children.Add(label);
-            }
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(label, top.X + 3);
+            Canvas.SetTop(label, height - 16);
+            MapCanvas.Children.Add(label);
         }
 
         double startY = Math.Ceiling(bounds.MinY / step) * step;
@@ -248,20 +261,17 @@ public partial class MainWindow : Window
                 SnapsToDevicePixels = true
             });
 
-            if (Math.Abs(y % 100) < 0.01)
+            var label = new TextBlock
             {
-                var label = new TextBlock
-                {
-                    Text = $"{y:F0}",
-                    FontSize = 9,
-                    Foreground = GridTextBrush
-                };
+                Text = $"{y:F0}",
+                FontSize = 9,
+                Foreground = GridTextBrush
+            };
 
-                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Canvas.SetLeft(label, 5);
-                Canvas.SetTop(label, left.Y - label.DesiredSize.Height - 2);
-                MapCanvas.Children.Add(label);
-            }
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(label, 5);
+            Canvas.SetTop(label, left.Y - label.DesiredSize.Height - 2);
+            MapCanvas.Children.Add(label);
         }
     }
 
@@ -396,11 +406,89 @@ public partial class MainWindow : Window
         MapCanvas.Children.Add(label);
     }
 
+    private void DrawBaseSlots(Func<double, double, Point> project)
+    {
+        Point origin = project(0, 0);
+        int baseCount = viewModel.Drones.Count(
+            item => item.Drone.State is DroneState.OnBase or DroneState.Charging);
+        int slotCount = Math.Max(BaseSlotCount, baseCount);
+
+        for (int i = 0; i < slotCount; i++)
+        {
+            double shiftY = (i - (slotCount - 1) / 2.0) * BaseSlotSpacing;
+
+            var slot = new Rectangle
+            {
+                Width = 26,
+                Height = 16,
+                RadiusX = 5,
+                RadiusY = 5,
+                Fill = SlotFillBrush,
+                Stroke = SlotStrokeBrush,
+                StrokeThickness = 1
+            };
+
+            Canvas.SetLeft(slot, origin.X + BaseSlotOffsetX - 13);
+            Canvas.SetTop(slot, origin.Y + shiftY - 8);
+            MapCanvas.Children.Add(slot);
+        }
+
+        var slotsLabel = new TextBlock
+        {
+            Text = "ЗАРЯДНЫЕ СЛОТЫ",
+            FontSize = 8,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = MutedBrush
+        };
+
+        slotsLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double slotsTop = origin.Y + (slotCount - 1) / 2.0 * BaseSlotSpacing + 14;
+        Canvas.SetLeft(slotsLabel, origin.X + BaseSlotOffsetX - slotsLabel.DesiredSize.Width / 2);
+        Canvas.SetTop(slotsLabel, slotsTop);
+        MapCanvas.Children.Add(slotsLabel);
+    }
+
+    private void DrawIncidents(Func<double, double, Point> project)
+    {
+        var incidents = viewModel.Incidents
+            .Where(incident => incident.HasPosition)
+            .Take(12)
+            .Reverse()
+            .ToList();
+
+        foreach (Incident incident in incidents)
+        {
+            double x = incident.X ?? 0;
+            double y = incident.Y ?? 0;
+            Point point = project(x, y);
+            bool critical = incident.Type is IncidentType.CommunicationLoss or IncidentType.CommandRejected;
+            Brush stroke = critical ? DangerBrush : WarningBrush;
+            Brush fill = critical ? IncidentDangerFill : IncidentWarnFill;
+
+            var marker = new Polygon
+            {
+                Points = new PointCollection
+                {
+                    new Point(point.X, point.Y - 7),
+                    new Point(point.X + 6, point.Y),
+                    new Point(point.X, point.Y + 7),
+                    new Point(point.X - 6, point.Y)
+                },
+                Fill = fill,
+                Stroke = stroke,
+                StrokeThickness = 1.4
+            };
+
+            MapCanvas.Children.Add(marker);
+        }
+    }
+
     private void DrawDrones(
         Func<double, double, Point> project,
         double width)
     {
-        int baseCount = viewModel.Drones.Count(item => item.Drone.State == DroneState.OnBase);
+        int baseCount = viewModel.Drones.Count(
+            item => item.Drone.State is DroneState.OnBase or DroneState.Charging);
         int baseIndex = 0;
 
         foreach (DroneItemViewModel item in viewModel.Drones)
@@ -408,10 +496,12 @@ public partial class MainWindow : Window
             Drone drone = item.Drone;
             Point point = project(drone.Position.X, drone.Position.Y);
 
-            if (drone.State == DroneState.OnBase && baseCount > 0)
+            bool onBaseSlot = drone.State is DroneState.OnBase or DroneState.Charging;
+
+            if (onBaseSlot && baseCount > 0)
             {
-                double shiftY = (baseIndex - (baseCount - 1) / 2.0) * 21;
-                point = new Point(point.X + 26, point.Y + shiftY);
+                double shiftY = (baseIndex - (baseCount - 1) / 2.0) * BaseSlotSpacing;
+                point = new Point(point.X + BaseSlotOffsetX, point.Y + shiftY);
                 baseIndex++;
             }
 
@@ -468,7 +558,9 @@ public partial class MainWindow : Window
 
             var label = new TextBlock
             {
-                Text = $"{drone.Name} · {drone.Battery}%",
+                Text = drone.State == DroneState.Charging
+                    ? $"{drone.Name} · {drone.Battery}% · зарядка"
+                    : $"{drone.Name} · {drone.Battery}%",
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = TextBrush
@@ -492,8 +584,15 @@ public partial class MainWindow : Window
 
     private void DrawScaleBar(double width, double height, double scale)
     {
-        const double meters = 50;
+        double targetMeters = 110 / scale;
+        double meters = ChooseNiceStep(targetMeters);
         double pixels = meters * scale;
+
+        if (pixels > width - 50)
+        {
+            meters = ChooseNiceStep((width - 60) / scale / 2.5);
+            pixels = meters * scale;
+        }
 
         double right = width - 20;
         double left = right - pixels;
@@ -531,7 +630,7 @@ public partial class MainWindow : Window
 
         var label = new TextBlock
         {
-            Text = $"{meters:F0} м",
+            Text = FormatDistance(meters),
             FontSize = 9,
             Foreground = MutedBrush
         };
@@ -540,6 +639,26 @@ public partial class MainWindow : Window
         Canvas.SetLeft(label, left + (pixels - label.DesiredSize.Width) / 2);
         Canvas.SetTop(label, y - label.DesiredSize.Height - 7);
         MapCanvas.Children.Add(label);
+    }
+
+    private static double ChooseNiceStep(double rawStep)
+    {
+        double[] steps = { 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 };
+
+        foreach (double step in steps)
+        {
+            if (step >= rawStep)
+                return step;
+        }
+
+        return steps[^1];
+    }
+
+    private static string FormatDistance(double meters)
+    {
+        return meters >= 1000
+            ? $"{meters / 1000.0:0.#} км"
+            : $"{meters:F0} м";
     }
 
     private static Brush GetStateBrush(DroneState state)

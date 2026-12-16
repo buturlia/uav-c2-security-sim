@@ -9,15 +9,18 @@ public class EnvironmentSimulator
     private readonly IIncidentJournal incidentJournal;
     private readonly IJournal journal;
     private readonly FlightService flightService;
+    private readonly SafetyPolicy policy;
     private readonly Random random;
     private readonly TimeProvider timeProvider;
+    private readonly HashSet<Drone> lowBatteryAlerted = new();
 
     public EnvironmentSimulator(
         IIncidentJournal incidentJournal,
         IJournal journal,
         FlightService flightService,
         Random? random = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        SafetyPolicy? policy = null)
     {
         if (incidentJournal is null)
             throw new ArgumentNullException(nameof(incidentJournal));
@@ -31,6 +34,7 @@ public class EnvironmentSimulator
         this.incidentJournal = incidentJournal;
         this.journal = journal;
         this.flightService = flightService;
+        this.policy = policy ?? new SafetyPolicy();
         this.random = random ?? Random.Shared;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -61,26 +65,65 @@ public class EnvironmentSimulator
         return scenario();
     }
 
+    public SimulationResult SimulateAutomatic(Drone drone)
+    {
+        if (drone is null)
+            throw new ArgumentNullException(nameof(drone));
+
+        if (drone.Channel == ChannelState.Lost)
+            return new SimulationResult("Канал уже заблокирован — требуется восстановление связи.");
+
+        int scenario = random.Next(0, 4);
+
+        return scenario switch
+        {
+            0 => LoseConnection(drone),
+            1 => AddInterference(drone),
+            2 => ForgedCommand(drone),
+            _ => drone.State is DroneState.Flying or DroneState.Returning
+                ? SpoofPosition(drone)
+                : AddInterference(drone)
+        };
+    }
+
     public SimulationResult? CheckLowBattery(Drone drone)
     {
         if (drone is null)
             throw new ArgumentNullException(nameof(drone));
 
-        if (drone.State != DroneState.Flying || drone.Battery > LowBatteryThreshold)
+        if (drone.State != DroneState.Flying
+            || drone.BatteryLevel > policy.MinBatteryPercent + 1e-9)
+        {
+            lowBatteryAlerted.Remove(drone);
+            return null;
+        }
+
+        if (!lowBatteryAlerted.Add(drone))
             return null;
 
         Incident incident = Record(
             drone,
             IncidentType.LowBattery,
-            $"заряд {drone.Battery}% ниже порога {LowBatteryThreshold}%");
+            $"заряд {drone.BatteryLevel:F1}% ниже порога {policy.MinBatteryPercent}%");
 
         bool returned = TryEmergencyReturn(drone, "низкий заряд");
 
         string message = returned
-            ? "Низкий заряд: выполнен автоматический возврат на базу."
+            ? "Низкий заряд: запущен автоматический возврат на базу."
             : "Низкий заряд: автоматический возврат не выполнен.";
 
         return new SimulationResult(message, incident);
+    }
+
+    public SimulationResult RestoreConnection(Drone drone)
+    {
+        if (drone is null)
+            throw new ArgumentNullException(nameof(drone));
+
+        drone.SetChannel(ChannelState.Normal, 100);
+        journal.Write($"{drone.Name}: связь восстановлена, уровень сигнала 100%.");
+
+        return new SimulationResult("Связь восстановлена.");
     }
 
     private SimulationResult LoseConnection(Drone drone)
@@ -98,7 +141,7 @@ public class EnvironmentSimulator
         {
             bool returned = TryEmergencyReturn(drone, "потеря связи");
             message += returned
-                ? " Выполнен аварийный возврат на базу."
+                ? " Запущен аварийный возврат на базу."
                 : " Аварийный возврат не выполнен.";
         }
 
@@ -107,7 +150,9 @@ public class EnvironmentSimulator
 
     private SimulationResult AddInterference(Drone drone)
     {
-        int signalLevel = random.Next(20, 51);
+        int minSignal = Math.Max(0, policy.MinSignalLevel - 10);
+        int maxSignal = Math.Min(100, policy.MinSignalLevel + 20);
+        int signalLevel = random.Next(minSignal, maxSignal + 1);
         drone.SetChannel(ChannelState.Interference, signalLevel);
 
         Incident incident = Record(
@@ -115,29 +160,48 @@ public class EnvironmentSimulator
             IncidentType.Interference,
             $"уровень сигнала снижен до {signalLevel}%");
 
-        return new SimulationResult(
-            $"Помехи в канале: уровень сигнала {signalLevel}%.",
-            incident);
+        string message = $"Помехи в канале: уровень сигнала {signalLevel}%.";
+
+        if (drone.State == DroneState.Flying && signalLevel < policy.MinSignalLevel)
+        {
+            bool returned = TryEmergencyReturn(drone, "низкий уровень сигнала");
+            message += returned
+                ? $" Сигнал ниже порога {policy.MinSignalLevel}%: запущен автоматический возврат на базу."
+                : $" Сигнал ниже порога {policy.MinSignalLevel}%: автоматический возврат не выполнен.";
+        }
+
+        return new SimulationResult(message, incident);
     }
 
-    public SimulationResult RestoreConnection(Drone drone)
+    private SimulationResult ForgedCommand(Drone drone)
     {
-        if (drone is null)
-            throw new ArgumentNullException(nameof(drone));
+        drone.SetChannel(ChannelState.Lost, 0);
 
-        drone.SetChannel(ChannelState.Normal, 100);
-        journal.Write($"{drone.Name}: связь восстановлена, уровень сигнала 100%.");
+        Incident incident = Record(
+            drone,
+            IncidentType.CommandRejected,
+            "попытка подделки команды управления: подпись недействительна, канал заблокирован");
 
-        return new SimulationResult("Связь восстановлена.");
+        string message = "Подделка команды: канал заблокирован.";
+
+        if (drone.State == DroneState.Flying)
+        {
+            bool returned = TryEmergencyReturn(drone, "подделка команды");
+            message += returned
+                ? " Запущен автоматический возврат на базу."
+                : " Автоматический возврат не выполнен.";
+        }
+
+        return new SimulationResult(message, incident);
     }
 
     private SimulationResult SpoofPosition(Drone drone)
     {
-        int dx = random.Next(-60, 61);
-        int dy = random.Next(-60, 61);
+        int dx = random.Next(-300, 301);
+        int dy = random.Next(-300, 301);
 
         if (dx == 0 && dy == 0)
-            dx = 30;
+            dx = 150;
 
         var fakePoint = new RoutePoint(
             drone.Position.X + dx,
@@ -160,16 +224,7 @@ public class EnvironmentSimulator
 
     private bool TryEmergencyReturn(Drone drone, string reason)
     {
-        try
-        {
-            flightService.EmergencyReturnToBase(drone, reason);
-            return true;
-        }
-        catch (InvalidOperationException ex)
-        {
-            journal.Write($"{drone.Name}: аварийный возврат не выполнен — {ex.Message}");
-            return false;
-        }
+        return flightService.TryReturnToBase(drone, reason);
     }
 
     private Incident Record(Drone drone, IncidentType type, string description)
@@ -178,7 +233,9 @@ public class EnvironmentSimulator
             timeProvider.GetUtcNow(),
             drone.Name,
             type,
-            description);
+            description,
+            drone.Position.X,
+            drone.Position.Y);
 
         incidentJournal.Record(incident);
         return incident;

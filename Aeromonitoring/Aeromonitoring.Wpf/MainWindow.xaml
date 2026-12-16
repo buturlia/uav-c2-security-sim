@@ -53,7 +53,8 @@
                         BorderThickness="1"
                         CornerRadius="9"
                         Padding="12,7"
-                        Margin="0,0,12,0">
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7"
                                  Height="7"
@@ -71,16 +72,74 @@
                         BorderBrush="{StaticResource BorderBrush}"
                         BorderThickness="1"
                         CornerRadius="9"
-                        Padding="12,6">
+                        Padding="12,7">
                     <StackPanel>
-                        <TextBlock Text="{Binding CurrentTimeText}"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Right" />
-                        <TextBlock Text="{Binding UserCaption}"
-                                   FontSize="10"
-                                   Foreground="{StaticResource MutedBrush}"
-                                   HorizontalAlignment="Right" />
+                        <Grid>
+                            <TextBlock Text="{Binding CurrentTimeText}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding UserCaption}"
+                                       FontSize="10"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="14,0,0,0" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,6,0,0">
+                            <Border Background="#162538"
+                                    CornerRadius="6"
+                                    Padding="7,3"
+                                    Margin="0,0,7,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SimulationSpeedText}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentBrush}" />
+                            </Border>
+                            <Button Content="{Binding PauseButtonText}"
+                                    Command="{Binding TogglePauseCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="9,4"
+                                    Margin="0,0,5,0"
+                                    FontSize="11" />
+                            <Button Content="1×"
+                                    Command="{Binding SetSpeedCommand}"
+                                    CommandParameter="1"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="8,4"
+                                    Margin="0,0,4,0"
+                                    FontSize="11" />
+                            <Button Content="60×"
+                                    Command="{Binding SetSpeedCommand}"
+                                    CommandParameter="60"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="8,4"
+                                    Margin="0,0,4,0"
+                                    FontSize="11" />
+                            <Button Content="720×"
+                                    Command="{Binding SetSpeedCommand}"
+                                    CommandParameter="720"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="8,4"
+                                    Margin="0,0,6,0"
+                                    FontSize="11" />
+                            <TextBox Width="46"
+                                     Height="26"
+                                     Padding="6,2"
+                                     Margin="0,0,4,0"
+                                     Text="{Binding CustomSpeed, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Свой множитель времени" />
+                            <Button Content="ОК"
+                                    Command="{Binding ApplySpeedCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="8,4"
+                                    Margin="0"
+                                    FontSize="11"
+                                    ToolTip="Применить множитель времени" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -145,14 +204,18 @@
                                                 <TextBlock Text=" · "
                                                            FontSize="9"
                                                            Foreground="{StaticResource MutedBrush}" />
-                                                <TextBlock Text="{Binding StateName}"
+                                                <TextBlock Text="{Binding PayloadName}"
                                                            FontSize="9"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{Binding StateColor}" />
+                                                           Foreground="{StaticResource MutedBrush}" />
                                             </StackPanel>
-                                            <ProgressBar Value="{Binding Battery}"
+                                            <TextBlock Text="{Binding StateName}"
+                                                       FontSize="9"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{Binding StateColor}"
+                                                       Margin="0,2,0,0" />
+                                            <ProgressBar Value="{Binding BatteryLevel, Mode=OneWay}"
                                                          Maximum="100"
-                                                         Margin="0,8,0,0"
+                                                         Margin="0,7,0,0"
                                                          Foreground="{Binding BatteryColor}" />
                                         </StackPanel>
 
@@ -370,6 +433,15 @@
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
                                         <Ellipse Width="7" Height="7"
+                                                 Fill="#79E0E8"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="Зарядка"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                        <Ellipse Width="7" Height="7"
                                                  Fill="#3BFF6B6B"
                                                  Stroke="{StaticResource BadBrush}"
                                                  StrokeThickness="1"
@@ -379,13 +451,25 @@
                                                    FontSize="10"
                                                    Foreground="{StaticResource MutedBrush}" />
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
                                         <Border Width="14" Height="3"
                                                 Background="{StaticResource AccentBrush}"
                                                 CornerRadius="2"
                                                 VerticalAlignment="Center"
                                                 Margin="0,0,6,0" />
                                         <TextBlock Text="Маршрут"
+                                                   FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Polygon Points="4,0 8,4 4,8 0,4"
+                                                 Width="8" Height="8"
+                                                 Fill="#B3FFC857"
+                                                 Stroke="{StaticResource WarnBrush}"
+                                                 StrokeThickness="1"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,6,0" />
+                                        <TextBlock Text="Инцидент"
                                                    FontSize="10"
                                                    Foreground="{StaticResource MutedBrush}" />
                                     </StackPanel>
@@ -511,38 +595,59 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,10">
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
                             <TextBlock Text="ЗАРЯД" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{Binding SelectedDrone.BatteryText, FallbackValue=—}"
                                        Style="{StaticResource FieldValue}"
                                        Foreground="{Binding SelectedDrone.BatteryColor, FallbackValue=#EAF3FF}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,10">
+                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,8">
                             <TextBlock Text="СИГНАЛ" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{Binding SelectedDrone.SignalText, FallbackValue=—}"
                                        Style="{StaticResource FieldValue}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,10">
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,8">
                             <TextBlock Text="КАНАЛ" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{Binding SelectedDrone.ChannelName, FallbackValue=—}"
                                        Style="{StaticResource FieldValue}"
                                        Foreground="{Binding SelectedDrone.ChannelColor, FallbackValue=#EAF3FF}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,10">
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,8">
                             <TextBlock Text="СКОРОСТЬ" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{Binding SelectedDrone.SpeedText, FallbackValue=—}"
                                        Style="{StaticResource FieldValue}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2">
+                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,8">
+                            <TextBlock Text="РАСХОД" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.ConsumptionText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,0,8">
+                            <TextBlock Text="НАГРУЗКА" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.PayloadName, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
                             <TextBlock Text="ПОЛОЖЕНИЕ" Style="{StaticResource FieldLabel}" />
                             <TextBlock Text="{Binding SelectedDrone.PositionText, FallbackValue=—}"
                                        Style="{StaticResource FieldValue}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2">
+                            <TextBlock Text="ПОЛЁТ" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding SelectedDrone.FlightProgressText, FallbackValue=—}"
+                                       Style="{StaticResource FieldValue}"
+                                       ToolTip="{Binding SelectedDrone.FlightProgressText}" />
                         </StackPanel>
                     </Grid>
 
@@ -583,7 +688,7 @@
                                                                FontWeight="SemiBold"
                                                                Foreground="{StaticResource WarnBrush}" />
                                                     <TextBlock Grid.Column="1"
-                                                               Text="{Binding OccurredAt, StringFormat={}{0:HH:mm:ss}}"
+                                                               Text="{Binding DisplayTime}"
                                                                FontSize="10"
                                                                Foreground="{StaticResource MutedBrush}" />
                                                 </Grid>
@@ -654,21 +759,29 @@
                 </Grid>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel Margin="0,0,22,0">
+                    <StackPanel Margin="0,0,20,0">
                         <TextBlock Text="НА БАЗЕ" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding DronesOnBase}"
                                    FontSize="17"
                                    FontWeight="Bold" />
                     </StackPanel>
 
-                    <StackPanel Margin="0,0,22,0">
+                    <StackPanel Margin="0,0,20,0">
+                        <TextBlock Text="НА ЗАРЯДКЕ" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="{Binding DronesCharging}"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="#79E0E8" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,0,20,0">
                         <TextBlock Text="В ВОЗДУХЕ" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding DronesInAir}"
                                    FontSize="17"
                                    FontWeight="Bold" />
                     </StackPanel>
 
-                    <StackPanel Margin="0,0,22,0">
+                    <StackPanel Margin="0,0,20,0">
                         <TextBlock Text="СРЕДНИЙ ЗАРЯД" Style="{StaticResource FieldLabel}" />
                         <TextBlock Text="{Binding AverageBattery, StringFormat={}{0}%}"
                                    FontSize="17"

@@ -1,14 +1,21 @@
+using System.Globalization;
+using Aeromonitoring.Application;
 using Aeromonitoring.Domain;
 
 namespace Aeromonitoring.Wpf;
 
 public class DroneItemViewModel : ObservableObject
 {
+    private static readonly CultureInfo RussianCulture = CultureInfo.GetCultureInfo("ru-RU");
+
+    private readonly FlightService? flightService;
+
     public Drone Drone { get; }
 
-    public DroneItemViewModel(Drone drone)
+    public DroneItemViewModel(Drone drone, FlightService? flightService = null)
     {
         Drone = drone ?? throw new ArgumentNullException(nameof(drone));
+        this.flightService = flightService;
     }
 
     public string Name => Drone.Name;
@@ -19,6 +26,14 @@ public class DroneItemViewModel : ObservableObject
         DroneType.FixedWing => "Самолёт",
         DroneType.Vtol => "Вертолётоплан",
         _ => Drone.Type.ToString()
+    };
+
+    public string PayloadName => Drone.Payload switch
+    {
+        PayloadType.Camera => "Камера",
+        PayloadType.ThermalImager => "Тепловизор",
+        PayloadType.Sensor => "Датчик",
+        _ => Drone.Payload.ToString()
     };
 
     public string StateName => Drone.State switch
@@ -40,6 +55,8 @@ public class DroneItemViewModel : ObservableObject
         DroneState.Failed => "#FF6B6B",
         _ => "#8FA6C0"
     };
+
+    public double BatteryLevel => Drone.BatteryLevel;
 
     public string BatteryText => $"{Drone.Battery}%";
 
@@ -72,6 +89,35 @@ public class DroneItemViewModel : ObservableObject
         $"X {Drone.Position.X:F0} · Y {Drone.Position.Y:F0} · H {Drone.Position.Altitude:F0} м";
 
     public string SpeedText => $"{Drone.Speed:F0} м/с";
+
+    public string ConsumptionText =>
+        $"{BatteryConsumption.RatePerMinute(Drone.Type, Drone.Payload).ToString("0.0#", RussianCulture)} %/мин";
+
+    public string FlightProgressText
+    {
+        get
+        {
+            ActiveFlight? flight = flightService?.FindActiveFlight(Drone);
+
+            if (flight is not null)
+            {
+                if (flight.IsReturning)
+                    return $"«{flight.MissionName}» · возврат: {flight.ReturnReason}";
+
+                int nextPoint = Math.Min(flight.NextPointIndex + 1, flight.Route.Count);
+                return $"«{flight.MissionName}» · точка {nextPoint}/{flight.Route.Count}";
+            }
+
+            return Drone.State switch
+            {
+                DroneState.OnBase => "На базе · готов к вылету",
+                DroneState.Charging => "Зарядка на базе",
+                DroneState.Failed => "Отказ · требуется обслуживание",
+                DroneState.Flying or DroneState.Returning => "Ручное управление",
+                _ => "—"
+            };
+        }
+    }
 
     public string Subtitle => $"{TypeName} · {StateName}";
 
