@@ -35,6 +35,9 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         viewModel.MapInvalidated += OnMapInvalidated;
+        viewModel.NewMissionRequested += OnNewMissionRequested;
+        viewModel.EditMissionRequested += OnEditMissionRequested;
+        viewModel.DeleteMissionRequested += OnDeleteMissionRequested;
         Loaded += (_, _) => DrawMap();
         Closed += (_, _) => DisposeViewModel();
     }
@@ -46,6 +49,9 @@ public partial class MainWindow : Window
 
         disposed = true;
         viewModel.MapInvalidated -= OnMapInvalidated;
+        viewModel.NewMissionRequested -= OnNewMissionRequested;
+        viewModel.EditMissionRequested -= OnEditMissionRequested;
+        viewModel.DeleteMissionRequested -= OnDeleteMissionRequested;
         viewModel.Dispose();
     }
 
@@ -53,6 +59,49 @@ public partial class MainWindow : Window
     {
         if (IsLoaded && !disposed)
             DrawMap();
+    }
+
+    private void OnNewMissionRequested(object? sender, EventArgs e)
+    {
+        OpenMissionEditor(null);
+    }
+
+    private void OnEditMissionRequested(object? sender, EventArgs e)
+    {
+        Mission? mission = viewModel.SelectedMission?.Mission;
+
+        if (mission is not null)
+            OpenMissionEditor(mission);
+    }
+
+    private void OnDeleteMissionRequested(object? sender, EventArgs e)
+    {
+        MissionItemViewModel? selected = viewModel.SelectedMission;
+
+        if (selected is null)
+            return;
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Удалить задание «{selected.Name}»?",
+            "Удаление задания",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (answer == MessageBoxResult.Yes)
+            viewModel.DeleteSelectedMission();
+    }
+
+    private void OpenMissionEditor(Mission? mission)
+    {
+        MissionEditorViewModel editorViewModel = viewModel.CreateMissionEditorViewModel(mission);
+        var editor = new MissionEditorWindow(editorViewModel) { Owner = this };
+
+        if (editor.ShowDialog() == true && !string.IsNullOrWhiteSpace(editorViewModel.SavedMissionName))
+        {
+            viewModel.ReloadMissions(editorViewModel.SavedMissionName);
+            viewModel.ReportMissionSaved(editorViewModel.SavedMissionName);
+        }
     }
 
     private void MapCanvas_SizeChanged(object sender, SizeChangedEventArgs e)

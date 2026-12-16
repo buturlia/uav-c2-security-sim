@@ -14,6 +14,8 @@ public class MainViewModel : ObservableObject, IDisposable
     private const string InfoColor = "#4CC2FF";
 
     private readonly IDroneRepository droneRepository;
+    private readonly IMissionRepository missionRepository;
+    private readonly IMissionSerializer missionSerializer;
     private readonly FlightService flightService;
     private readonly CommandService commandService;
     private readonly ICommandSigner signer;
@@ -36,6 +38,7 @@ public class MainViewModel : ObservableObject, IDisposable
     public MainViewModel(
         IDroneRepository droneRepository,
         IMissionRepository missionRepository,
+        IMissionSerializer missionSerializer,
         FlightService flightService,
         CommandService commandService,
         ICommandSigner signer,
@@ -45,6 +48,8 @@ public class MainViewModel : ObservableObject, IDisposable
         User currentUser)
     {
         this.droneRepository = droneRepository ?? throw new ArgumentNullException(nameof(droneRepository));
+        this.missionRepository = missionRepository ?? throw new ArgumentNullException(nameof(missionRepository));
+        this.missionSerializer = missionSerializer ?? throw new ArgumentNullException(nameof(missionSerializer));
         this.flightService = flightService ?? throw new ArgumentNullException(nameof(flightService));
         this.commandService = commandService ?? throw new ArgumentNullException(nameof(commandService));
         this.signer = signer ?? throw new ArgumentNullException(nameof(signer));
@@ -80,6 +85,18 @@ public class MainViewModel : ObservableObject, IDisposable
         ExecuteMissionCommand = new RelayCommand(
             _ => ExecuteMission(),
             _ => SelectedDrone?.Drone.State == DroneState.OnBase && SelectedMission is not null);
+
+        NewMissionCommand = new RelayCommand(
+            _ => NewMissionRequested?.Invoke(this, EventArgs.Empty),
+            _ => CanEditMissions);
+
+        EditMissionCommand = new RelayCommand(
+            _ => EditMissionRequested?.Invoke(this, EventArgs.Empty),
+            _ => CanEditMissions && SelectedMission is not null);
+
+        DeleteMissionCommand = new RelayCommand(
+            _ => DeleteMissionRequested?.Invoke(this, EventArgs.Empty),
+            _ => CanEditMissions && SelectedMission is not null);
 
         SimulateCommand = new RelayCommand(
             _ => Simulate(),
@@ -124,11 +141,23 @@ public class MainViewModel : ObservableObject, IDisposable
 
     public RelayCommand ExecuteMissionCommand { get; }
 
+    public RelayCommand NewMissionCommand { get; }
+
+    public RelayCommand EditMissionCommand { get; }
+
+    public RelayCommand DeleteMissionCommand { get; }
+
     public RelayCommand SimulateCommand { get; }
 
     public RelayCommand RestoreConnectionCommand { get; }
 
     public event EventHandler? MapInvalidated;
+
+    public event EventHandler? NewMissionRequested;
+
+    public event EventHandler? EditMissionRequested;
+
+    public event EventHandler? DeleteMissionRequested;
 
     public DroneItemViewModel? SelectedDrone
     {
@@ -193,6 +222,8 @@ public class MainViewModel : ObservableObject, IDisposable
 
     public bool HasSelectedDrone => SelectedDrone is not null;
 
+    public bool CanEditMissions => currentUser.CanControlFlight;
+
     public int FleetCount => Drones.Count;
 
     public int DronesOnBase => Drones.Count(item => item.Drone.State == DroneState.OnBase);
@@ -235,6 +266,68 @@ public class MainViewModel : ObservableObject, IDisposable
 
         RefreshCommands();
         MapInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
+    public MissionEditorViewModel CreateMissionEditorViewModel(Mission? mission)
+    {
+        return new MissionEditorViewModel(missionRepository, missionSerializer, policy, mission);
+    }
+
+    public void ReloadMissions(string? selectName)
+    {
+        Missions.Clear();
+
+        foreach (Mission mission in missionRepository.GetAll())
+            Missions.Add(new MissionItemViewModel(mission));
+
+        MissionItemViewModel? target = null;
+
+        if (!string.IsNullOrWhiteSpace(selectName))
+        {
+            target = Missions.FirstOrDefault(
+                item => string.Equals(item.Name, selectName, StringComparison.Ordinal));
+        }
+
+        SelectedMission = target ?? Missions.FirstOrDefault();
+        Refresh();
+    }
+
+    public void ReportMissionSaved(string name)
+    {
+        SetStatus($"Задание «{name}» сохранено.", GoodColor);
+    }
+
+    public bool DeleteSelectedMission()
+    {
+        MissionItemViewModel? selected = SelectedMission;
+
+        if (selected is null || !CanEditMissions)
+            return false;
+
+        string? nextName = null;
+        int index = Missions.IndexOf(selected);
+
+        if (Missions.Count > 1)
+        {
+            int nextIndex = index >= Missions.Count - 1 ? index - 1 : index + 1;
+
+            if (nextIndex >= 0 && nextIndex < Missions.Count)
+                nextName = Missions[nextIndex].Name;
+        }
+
+        try
+        {
+            missionRepository.Remove(selected.Name);
+        }
+        catch (InvalidOperationException ex)
+        {
+            SetStatus($"Не удалось удалить задание: {ex.Message}", BadColor);
+            return false;
+        }
+
+        ReloadMissions(nextName);
+        SetStatus($"Задание «{selected.Name}» удалено.", InfoColor);
+        return true;
     }
 
     public void Dispose()
@@ -423,6 +516,9 @@ public class MainViewModel : ObservableObject, IDisposable
         ReturnCommand.RaiseCanExecuteChanged();
         FlyToCommand.RaiseCanExecuteChanged();
         ExecuteMissionCommand.RaiseCanExecuteChanged();
+        NewMissionCommand.RaiseCanExecuteChanged();
+        EditMissionCommand.RaiseCanExecuteChanged();
+        DeleteMissionCommand.RaiseCanExecuteChanged();
         SimulateCommand.RaiseCanExecuteChanged();
         RestoreConnectionCommand.RaiseCanExecuteChanged();
     }
