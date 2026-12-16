@@ -53,11 +53,11 @@ public class CommandService
             return Reject(drone, "Команда адресована другому дрону");
 
         if ((command.Type == CommandType.Takeoff || command.Type == CommandType.FlyTo)
-            && drone.Battery <= policy.MinBatteryPercent)
+            && drone.BatteryLevel <= policy.MinBatteryPercent + 1e-9)
         {
             return Reject(
                 drone,
-                $"Заряд {drone.Battery}% не выше порога {policy.MinBatteryPercent}%");
+                $"Заряд {drone.BatteryLevel:F1}% не выше порога {policy.MinBatteryPercent}%");
         }
 
         if (command.Type == CommandType.FlyTo)
@@ -124,29 +124,29 @@ public class CommandService
 
         var target = new RoutePoint(command.X, command.Y, command.Altitude);
         double distance = drone.Position.DistanceTo(target);
-        int consumption = BatteryConsumption.Calculate(distance);
+        double consumption = CalculateTimeBasedConsumption(drone, distance);
 
-        if (drone.Battery < consumption)
+        if (drone.BatteryLevel + 1e-9 < consumption)
             throw new InvalidOperationException(
-                $"Недостаточно заряда: нужно {consumption}%, есть {drone.Battery}%");
+                $"Недостаточно заряда: нужно {Math.Ceiling(consumption):F0}%, есть {drone.Battery}%");
 
         drone.SpendBattery(consumption);
         drone.MoveTo(target);
 
         journal.Write(
             $"{drone.Name} летит в точку ({target.X}, {target.Y}, высота {target.Altitude}). " +
-            $"Участок {distance:F0} м, расход {consumption}%, заряд {drone.Battery}%");
+            $"Участок {distance:F0} м, расход {consumption:F1}%, заряд {drone.Battery}%");
     }
 
     private void ReturnToBase(Drone drone)
     {
         var basePoint = new RoutePoint(0, 0, 0);
         double distance = drone.Position.DistanceTo(basePoint);
-        int consumption = BatteryConsumption.Calculate(distance);
+        double consumption = CalculateTimeBasedConsumption(drone, distance);
 
-        if (drone.Battery < consumption)
+        if (drone.BatteryLevel + 1e-9 < consumption)
             throw new InvalidOperationException(
-                $"Недостаточно заряда для возврата: нужно {consumption}%, есть {drone.Battery}%");
+                $"Недостаточно заряда для возврата: нужно {Math.Ceiling(consumption):F0}%, есть {drone.Battery}%");
 
         drone.ReturnToBase();
         drone.SpendBattery(consumption);
@@ -154,6 +154,16 @@ public class CommandService
         drone.Land();
 
         journal.Write(
-            $"{drone.Name} вернулся на базу: {distance:F0} м, расход {consumption}%, заряд {drone.Battery}%");
+            $"{drone.Name} вернулся на базу: {distance:F0} м, расход {consumption:F1}%, заряд {drone.Battery}%");
+    }
+
+    private static double CalculateTimeBasedConsumption(Drone drone, double distance)
+    {
+        double seconds = distance / drone.Speed;
+
+        return BatteryConsumption.CalculateForTime(
+            TimeSpan.FromSeconds(seconds),
+            drone.Type,
+            drone.Payload);
     }
 }

@@ -192,7 +192,8 @@ public class CommandServiceTests
 
         Assert.True(result.IsValid);
         Assert.Equal(DroneState.OnBase, drone.State);
-        Assert.Equal(0, drone.Battery);
+        Assert.Equal(10, drone.Battery);
+        Assert.Equal(9.83, drone.BatteryLevel, 2);
     }
 
     private static (CommandService Service, CommandSigner Signer) CreateService(

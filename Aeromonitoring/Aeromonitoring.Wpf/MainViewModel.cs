@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows.Threading;
 using Aeromonitoring.Application;
@@ -21,15 +22,18 @@ public class MainViewModel : ObservableObject, IDisposable
     private readonly ICommandSigner signer;
     private readonly EnvironmentSimulator environmentSimulator;
     private readonly IIncidentJournal incidentJournal;
+    private readonly FleetSimulation fleetSimulation;
     private readonly SafetyPolicy policy;
     private readonly User currentUser;
     private readonly DispatcherTimer timer;
+    private readonly Stopwatch stepWatch = new();
 
     private DroneItemViewModel? selectedDrone;
     private MissionItemViewModel? selectedMission;
-    private string targetX = "180";
-    private string targetY = "120";
+    private string targetX = "2500";
+    private string targetY = "1500";
     private string targetAltitude = "50";
+    private string customSpeed = "720";
     private string statusMessage = "Система готова. Проверьте задание и выполните полёт.";
     private string statusColor = GoodColor;
     private int renderedIncidentCount;
@@ -44,6 +48,7 @@ public class MainViewModel : ObservableObject, IDisposable
         ICommandSigner signer,
         EnvironmentSimulator environmentSimulator,
         IIncidentJournal incidentJournal,
+        FleetSimulation fleetSimulation,
         SafetyPolicy policy,
         User currentUser)
     {
@@ -55,11 +60,12 @@ public class MainViewModel : ObservableObject, IDisposable
         this.signer = signer ?? throw new ArgumentNullException(nameof(signer));
         this.environmentSimulator = environmentSimulator ?? throw new ArgumentNullException(nameof(environmentSimulator));
         this.incidentJournal = incidentJournal ?? throw new ArgumentNullException(nameof(incidentJournal));
+        this.fleetSimulation = fleetSimulation ?? throw new ArgumentNullException(nameof(fleetSimulation));
         this.policy = policy ?? throw new ArgumentNullException(nameof(policy));
         this.currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
 
         Drones = new ObservableCollection<DroneItemViewModel>(
-            droneRepository.GetAll().Select(drone => new DroneItemViewModel(drone)));
+            droneRepository.GetAll().Select(drone => new DroneItemViewModel(drone, flightService)));
 
         Missions = new ObservableCollection<MissionItemViewModel>(
             missionRepository.GetAll().Select(mission => new MissionItemViewModel(mission)));
@@ -68,23 +74,27 @@ public class MainViewModel : ObservableObject, IDisposable
 
         TakeoffCommand = new RelayCommand(
             _ => SendCommand(CommandType.Takeoff),
-            _ => SelectedDrone?.Drone.State == DroneState.OnBase);
+            _ => CanControlFlight
+                 && (SelectedDrone?.Drone.State is DroneState.OnBase or DroneState.Charging));
 
         LandCommand = new RelayCommand(
             _ => SendCommand(CommandType.Land),
-            _ => SelectedDrone?.Drone.State is DroneState.Flying or DroneState.Returning);
+            _ => CanControlFlight
+                 && (SelectedDrone?.Drone.State is DroneState.Flying or DroneState.Returning));
 
         ReturnCommand = new RelayCommand(
             _ => SendCommand(CommandType.ReturnToBase),
-            _ => SelectedDrone?.Drone.State == DroneState.Flying);
+            _ => CanControlFlight && SelectedDrone?.Drone.State == DroneState.Flying);
 
         FlyToCommand = new RelayCommand(
             _ => FlyTo(),
-            _ => SelectedDrone?.Drone.State == DroneState.Flying);
+            _ => CanControlFlight && SelectedDrone?.Drone.State == DroneState.Flying);
 
         ExecuteMissionCommand = new RelayCommand(
             _ => ExecuteMission(),
-            _ => SelectedDrone?.Drone.State == DroneState.OnBase && SelectedMission is not null);
+            _ => CanControlFlight
+                 && SelectedMission is not null
+                 && (SelectedDrone?.Drone.State is DroneState.OnBase or DroneState.Charging));
 
         NewMissionCommand = new RelayCommand(
             _ => NewMissionRequested?.Invoke(this, EventArgs.Empty),
@@ -107,15 +117,22 @@ public class MainViewModel : ObservableObject, IDisposable
             _ => SelectedDrone is not null
                  && SelectedDrone.Drone.Channel != ChannelState.Normal);
 
+        TogglePauseCommand = new RelayCommand(_ => TogglePause());
+
+        SetSpeedCommand = new RelayCommand(parameter => SetSimulationSpeed(parameter));
+
+        ApplySpeedCommand = new RelayCommand(_ => SetSimulationSpeed(CustomSpeed));
+
         SelectedDrone = Drones.FirstOrDefault();
         SelectedMission = Missions.FirstOrDefault();
 
         timer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(1)
+            Interval = TimeSpan.FromMilliseconds(100)
         };
 
-        timer.Tick += (_, _) => Refresh();
+        timer.Tick += (_, _) => OnSimulationTick();
+        stepWatch.Start();
         timer.Start();
 
         Refresh();
@@ -150,6 +167,12 @@ public class MainViewModel : ObservableObject, IDisposable
     public RelayCommand SimulateCommand { get; }
 
     public RelayCommand RestoreConnectionCommand { get; }
+
+    public RelayCommand TogglePauseCommand { get; }
+
+    public RelayCommand SetSpeedCommand { get; }
+
+    public RelayCommand ApplySpeedCommand { get; }
 
     public event EventHandler? MapInvalidated;
 
@@ -204,6 +227,12 @@ public class MainViewModel : ObservableObject, IDisposable
         set => SetProperty(ref targetAltitude, value);
     }
 
+    public string CustomSpeed
+    {
+        get => customSpeed;
+        set => SetProperty(ref customSpeed, value);
+    }
+
     public string StatusMessage
     {
         get => statusMessage;
@@ -216,17 +245,32 @@ public class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref statusColor, value);
     }
 
-    public string CurrentTimeText => DateTime.Now.ToString("dd.MM.yyyy · HH:mm:ss");
+    public string CurrentTimeText =>
+        fleetSimulation.Clock.GetLocalNow().ToString("dd.MM.yyyy · HH:mm:ss");
 
     public string UserCaption => $"{currentUser.Name} · {(currentUser.Role == UserRole.Admin ? "администратор" : "оператор")}";
+
+    public string PauseButtonText => fleetSimulation.Clock.IsPaused ? "Продолжить" : "Пауза";
+
+    public string SimulationSpeedText
+    {
+        get
+        {
+            string label = FormatSpeed(fleetSimulation.Clock.TimeMultiplier);
+            return fleetSimulation.Clock.IsPaused ? $"{label} · ПАУЗА" : label;
+        }
+    }
 
     public bool HasSelectedDrone => SelectedDrone is not null;
 
     public bool CanEditMissions => currentUser.CanControlFlight;
 
+    public bool CanControlFlight => currentUser.CanControlFlight;
+
     public int FleetCount => Drones.Count;
 
-    public int DronesOnBase => Drones.Count(item => item.Drone.State == DroneState.OnBase);
+    public int DronesOnBase => Drones.Count(
+        item => item.Drone.State is DroneState.OnBase or DroneState.Charging);
 
     public int DronesInAir => Drones.Count(
         item => item.Drone.State is DroneState.Flying or DroneState.Returning);
@@ -240,7 +284,7 @@ public class MainViewModel : ObservableObject, IDisposable
     public int IncidentCount => Incidents.Count;
 
     public int IncidentsToday => incidentJournal.All.Count(
-        incident => incident.OccurredAt >= DateTimeOffset.Now.AddDays(-1));
+        incident => incident.OccurredAt >= fleetSimulation.Clock.GetUtcNow().AddDays(-1));
 
     public bool HasIncidents => Incidents.Count > 0;
 
@@ -255,6 +299,8 @@ public class MainViewModel : ObservableObject, IDisposable
         RefreshIncidents();
 
         OnPropertyChanged(nameof(CurrentTimeText));
+        OnPropertyChanged(nameof(PauseButtonText));
+        OnPropertyChanged(nameof(SimulationSpeedText));
         OnPropertyChanged(nameof(FleetCount));
         OnPropertyChanged(nameof(DronesOnBase));
         OnPropertyChanged(nameof(DronesInAir));
@@ -339,6 +385,66 @@ public class MainViewModel : ObservableObject, IDisposable
         timer.Stop();
     }
 
+    private void OnSimulationTick()
+    {
+        if (disposed)
+            return;
+
+        TimeSpan elapsed = stepWatch.Elapsed;
+        stepWatch.Restart();
+
+        if (elapsed > TimeSpan.FromMilliseconds(500))
+            elapsed = TimeSpan.FromMilliseconds(500);
+
+        SimulationTickResult result = fleetSimulation.Step(elapsed);
+
+        if (result.SimulatedElapsed <= TimeSpan.Zero)
+            return;
+
+        if (result.Messages.Count > 0)
+            SetStatus(result.Messages[^1], result.HasAlerts ? WarnColor : InfoColor);
+
+        Refresh();
+    }
+
+    private void TogglePause()
+    {
+        fleetSimulation.TogglePause();
+        OnPropertyChanged(nameof(PauseButtonText));
+        OnPropertyChanged(nameof(SimulationSpeedText));
+
+        SetStatus(
+            fleetSimulation.Clock.IsPaused ? "Симуляция приостановлена." : "Симуляция продолжена.",
+            InfoColor);
+    }
+
+    private void SetSimulationSpeed(object? parameter)
+    {
+        string text = Convert.ToString(parameter, CultureInfo.InvariantCulture) ?? "";
+        text = text.Replace(',', '.');
+
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double multiplier))
+        {
+            SetStatus("Некорректный множитель времени.", WarnColor);
+            return;
+        }
+
+        try
+        {
+            fleetSimulation.SetTimeMultiplier(multiplier);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            SetStatus(ex.Message, WarnColor);
+            return;
+        }
+
+        CustomSpeed = multiplier.ToString("0.###", CultureInfo.InvariantCulture);
+
+        OnPropertyChanged(nameof(SimulationSpeedText));
+        SetStatus($"Скорость симуляции: {FormatSpeed(multiplier)}.", InfoColor);
+    }
+
     private void SendCommand(CommandType type)
     {
         DroneItemViewModel? item = SelectedDrone;
@@ -356,6 +462,9 @@ public class MainViewModel : ObservableObject, IDisposable
             Refresh();
             return;
         }
+
+        if (type is CommandType.Land or CommandType.ReturnToBase)
+            flightService.CancelMission(item.Drone);
 
         SetStatus(
             $"{GetCommandName(type)}: {item.Name}. Заряд {item.Drone.Battery}%.",
@@ -397,6 +506,8 @@ public class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        flightService.CancelMission(item.Drone);
+
         SetStatus(
             $"Полёт в точку ({x:F0}; {y:F0}; {altitude:F0}). Заряд {item.Drone.Battery}%.",
             GoodColor);
@@ -415,15 +526,15 @@ public class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            flightService.Fly(currentUser, drone.Drone, mission.Mission);
+            flightService.StartMission(currentUser, drone.Drone, mission.Mission);
             SetStatus(
-                $"Миссия «{mission.Name}» выполнена. Заряд {drone.Drone.Battery}%.",
+                $"Миссия «{mission.Name}» запущена: {drone.Name}. Заряд {drone.Drone.Battery}%.",
                 GoodColor);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             RecordRejected(drone.Drone, $"Миссия «{mission.Name}»: {ex.Message}");
-            SetStatus($"Миссия не выполнена: {ex.Message}", BadColor);
+            SetStatus($"Миссия не запущена: {ex.Message}", BadColor);
         }
 
         Refresh();
@@ -491,10 +602,12 @@ public class MainViewModel : ObservableObject, IDisposable
     {
         incidentJournal.Record(
             new Incident(
-                DateTimeOffset.UtcNow,
+                fleetSimulation.Clock.GetUtcNow(),
                 drone.Name,
                 IncidentType.CommandRejected,
-                error));
+                error,
+                drone.Position.X,
+                drone.Position.Y));
     }
 
     private void RefreshIncidents()
@@ -527,6 +640,18 @@ public class MainViewModel : ObservableObject, IDisposable
     {
         StatusMessage = message;
         StatusColor = color;
+    }
+
+    private static string FormatSpeed(double multiplier)
+    {
+        return multiplier switch
+        {
+            1 => "1× · реальное время",
+            60 => "60× · 1 мин / 1 с",
+            720 => "720× · 1 ч / 5 с",
+            3600 => "3600× · 1 ч / 1 с",
+            _ => $"{multiplier:0.#}×"
+        };
     }
 
     private static bool TryParse(string? text, out double value)
