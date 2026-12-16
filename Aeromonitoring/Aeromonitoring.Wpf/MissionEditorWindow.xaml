@@ -1,0 +1,344 @@
+<Window x:Class="Aeromonitoring.Wpf.MissionEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="{Binding WindowTitle}"
+        Width="900"
+        Height="680"
+        MinWidth="800"
+        MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Window.Resources>
+        <Style x:Key="PriorityChipItem" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chip"
+                                Background="{StaticResource SurfaceAltBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="10,5">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#10304A" />
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal">
+                <Border Width="5"
+                        Height="44"
+                        Background="{StaticResource AccentBrush}"
+                        CornerRadius="3"
+                        Margin="0,0,14,0" />
+                <StackPanel>
+                    <TextBlock Text="РЕДАКТОР ПОЛЁТНОГО ЗАДАНИЯ"
+                               FontSize="21"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="Точки маршрута, высота, время вылета, приоритет и обмен через JSON-файл"
+                               FontSize="11"
+                               Foreground="{StaticResource MutedBrush}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Column="1"
+                    Background="#11251F"
+                    BorderBrush="#26573D"
+                    BorderThickness="1"
+                    CornerRadius="9"
+                    Padding="11,6"
+                    VerticalAlignment="Center">
+                <TextBlock Text="{Binding ModeCaption}"
+                           FontSize="10"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource GoodBrush}" />
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="1"
+                Style="{StaticResource Panel}"
+                Padding="14"
+                Margin="0,14,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="168" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="НАЗВАНИЕ ЗАДАНИЯ" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="ВРЕМЯ ВЫЛЕТА (ДД.ММ.ГГГГ ЧЧ:ММ)" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding DepartureTimeText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="ПРИОРИТЕТ" Style="{StaticResource FieldLabel}" />
+                    <ListBox ItemsSource="{Binding PriorityOptions}"
+                             SelectedItem="{Binding SelectedPriority, Mode=TwoWay}"
+                             Height="30"
+                             ItemContainerStyle="{StaticResource PriorityChipItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2"
+                Style="{StaticResource Panel}"
+                Padding="14"
+                Margin="0,12,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <TextBlock Text="ТОЧКИ МАРШРУТА"
+                               Style="{StaticResource SectionTitle}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SummaryText}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               FontSize="10"
+                               Foreground="{StaticResource AccentBrush}" />
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="12,12,12,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="№" Style="{StaticResource FieldLabel}" Margin="0" />
+                    <TextBlock Grid.Column="1" Text="X, м" Style="{StaticResource FieldLabel}" Margin="0" />
+                    <TextBlock Grid.Column="3" Text="Y, м" Style="{StaticResource FieldLabel}" Margin="0" />
+                    <TextBlock Grid.Column="5" Text="ВЫСОТА, м" Style="{StaticResource FieldLabel}" Margin="0" />
+                </Grid>
+
+                <Grid Grid.Row="2">
+                    <ListBox ItemsSource="{Binding Points}"
+                             SelectedItem="{Binding SelectedPoint, Mode=TwoWay}"
+                             Margin="0,0,0,6"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Margin" Value="0,0,0,6" />
+                                <EventSetter Event="GotKeyboardFocus" Handler="PointRow_GotKeyboardFocus" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource SurfaceAltBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="11,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0"
+                                                Width="22"
+                                                Height="22"
+                                                CornerRadius="11"
+                                                Background="#10304A"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Number}"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="3"
+                                                 Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="5"
+                                                 Text="{Binding Altitude, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Text="Точек пока нет — нажмите «Добавить точку»"
+                               FontSize="11"
+                               Foreground="{StaticResource MutedBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasNoPoints}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+
+                <Grid Grid.Row="3" Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <Button Content="+ Добавить точку"
+                                Command="{Binding AddPointCommand}"
+                                Style="{StaticResource BaseButton}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                        <Button Content="Удалить точку"
+                                Command="{Binding RemovePointCommand}"
+                                Style="{StaticResource BaseButton}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                        <Button Content="Выше"
+                                Command="{Binding MovePointUpCommand}"
+                                Style="{StaticResource BaseButton}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                        <Button Content="Ниже"
+                                Command="{Binding MovePointDownCommand}"
+                                Style="{StaticResource BaseButton}"
+                                Padding="11,6"
+                                Margin="0,0,6,0" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding PolicyText}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               FontSize="10"
+                               Foreground="{Binding PolicyColor}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="12,0,0,0" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3"
+                Background="#0D1929"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="11,8"
+                Margin="0,12,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Ellipse Width="8"
+                         Height="8"
+                         Fill="{Binding StatusColor}"
+                         VerticalAlignment="Center"
+                         Margin="0,0,9,0" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusMessage}"
+                           FontSize="11"
+                           Foreground="{StaticResource MutedBrush}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="4" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Импорт из файла…"
+                        Click="Import_Click"
+                        Style="{StaticResource BaseButton}" />
+                <Button Content="Экспорт в файл…"
+                        Click="Export_Click"
+                        Style="{StaticResource BaseButton}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Отмена"
+                        Click="Cancel_Click"
+                        IsCancel="True"
+                        Style="{StaticResource BaseButton}" />
+                <Button Content="Сохранить задание"
+                        Click="Save_Click"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="0" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

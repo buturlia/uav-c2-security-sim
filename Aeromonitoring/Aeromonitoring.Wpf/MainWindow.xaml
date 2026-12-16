@@ -229,6 +229,10 @@
                     </Grid>
 
                     <Grid Grid.Row="1" Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -286,6 +290,33 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+
+                        <StackPanel Grid.Row="1"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    Orientation="Horizontal"
+                                    Margin="0,4,0,0">
+                            <Button Content="+ Новое"
+                                    Command="{Binding NewMissionCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="10,5"
+                                    Margin="0,0,6,0" />
+                            <Button Content="Редактор…"
+                                    Command="{Binding EditMissionCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="10,5"
+                                    Margin="0,0,6,0" />
+                            <Button Content="Удалить"
+                                    Command="{Binding DeleteMissionCommand}"
+                                    Style="{StaticResource BaseButton}"
+                                    Padding="10,5"
+                                    Margin="0,0,6,0" />
+                            <TextBlock Text="Импорт и экспорт JSON — в окне редактора"
+                                       FontSize="9"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0,0,0" />
+                        </StackPanel>
                     </Grid>
 
                     <Border Grid.Row="2"
